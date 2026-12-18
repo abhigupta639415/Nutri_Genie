@@ -3,14 +3,33 @@ const mongoose = require('mongoose');
 const RETRY_INTERVAL_MS = 5000;
 const CONNECTION_HINT =
   'Hint: Check Atlas Network Access (0.0.0.0/0), DB user/password, URL-encoding of special characters in the password, and that the cluster is not paused.';
+const SRV_HINT =
+  'Use the non-SRV standard connection string (mongodb://host1:27017,host2:27017,host3:27017/...) from Atlas > Connect > Drivers > Node.js 2.2.12 or later.';
+
+const INVISIBLE_CHARS_RE = /[\u200B-\u200D\uFEFF\u00A0\u0000-\u001F\u007F]/g;
 
 let retryTimer = null;
 
 const sanitizeMongoUri = (raw = '') =>
   String(raw)
+    .replace(INVISIBLE_CHARS_RE, '')
     .trim()
     .replace(/^["']+|["']+$/g, '')
+    .replace(INVISIBLE_CHARS_RE, '')
     .trim();
+
+const extractHostnamePart = (uri = '') => {
+  const afterScheme = uri.replace(/^mongodb(?:\+srv)?:\/\//i, '');
+  const authority = afterScheme.split(/[/?#]/)[0] || '';
+  const lastAt = authority.lastIndexOf('@');
+  return lastAt >= 0 ? authority.slice(lastAt + 1) : authority;
+};
+
+const getUriScheme = (uri = '') => {
+  if (uri.startsWith('mongodb+srv://')) return 'mongodb+srv://';
+  if (uri.startsWith('mongodb://')) return 'mongodb://';
+  return 'unknown';
+};
 
 const maskMongoUri = (uri = '') => {
   if (!uri) return '(empty)';
@@ -49,7 +68,9 @@ mongoose.connection.on('disconnected', () => {
 });
 
 const connectDB = async () => {
-  const uri = sanitizeMongoUri(process.env.MONGODB_URI);
+  const rawUri = process.env.MONGODB_URI || '';
+  const hadInvisibleChars = /[\u200B-\u200D\uFEFF\u00A0\r\n\t]/.test(rawUri);
+  const uri = sanitizeMongoUri(rawUri);
 
   if (!uri) {
     console.error('❌ MONGODB_URI is not set');
@@ -57,6 +78,19 @@ const connectDB = async () => {
     scheduleRetry();
     return;
   }
+
+  if (hadInvisibleChars) {
+    console.warn('⚠️ Removed invisible characters/newlines/tabs from MONGODB_URI.');
+  }
+
+  const hostnamePart = extractHostnamePart(uri);
+  if (/[^\x21-\x7E]/.test(hostnamePart)) {
+    console.warn(
+      '⚠️ MONGODB_URI hostname contains unexpected whitespace or invisible characters.'
+    );
+  }
+
+  console.log(`🔌 Connecting to MongoDB (scheme: ${getUriScheme(uri)})`);
 
   if (!hasDatabaseName(uri)) {
     console.warn(
@@ -78,6 +112,10 @@ const connectDB = async () => {
     console.error(`❌ MongoDB connection failed for ${maskMongoUri(uri)}`);
     console.error(`   Error Name: ${error.name}`);
     console.error(`   Error Message: ${error.message}`);
+    const errText = `${error.code || ''} ${error.message || ''}`;
+    if (/ENOTFOUND|querySrv/i.test(errText)) {
+      console.error(`   ${SRV_HINT}`);
+    }
     console.error(`   ${CONNECTION_HINT}`);
     console.error(`   Retrying in ${RETRY_INTERVAL_MS / 1000}s...`);
     scheduleRetry();
@@ -87,6 +125,8 @@ const connectDB = async () => {
 connectDB.sanitizeMongoUri = sanitizeMongoUri;
 connectDB.maskMongoUri = maskMongoUri;
 connectDB.hasDatabaseName = hasDatabaseName;
+connectDB.getUriScheme = getUriScheme;
 connectDB.CONNECTION_HINT = CONNECTION_HINT;
+connectDB.SRV_HINT = SRV_HINT;
 
 module.exports = connectDB;
