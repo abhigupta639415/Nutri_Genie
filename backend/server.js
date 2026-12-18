@@ -18,6 +18,9 @@ const chatbotRoutes = require('./routes/chatbotRoutes');
 const todoRoutes = require('./routes/todoRoutes');
 const foodRoutes = require('./routes/foodRoutes');
 
+// Fail fast instead of buffering queries for 10s when DB is disconnected
+mongoose.set('bufferCommands', false);
+
 // Initialize express app
 const app = express();
 
@@ -66,8 +69,18 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   res.json({
     ok: true,
-    db: mongoose.connection.readyState
+    dbState: mongoose.connection.readyState
   });
+});
+
+// Fail fast on API routes if MongoDB is not connected
+app.use('/api', (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      message: 'Database is not connected yet. Please try again in a moment.'
+    });
+  }
+  next();
 });
 
 // Routes

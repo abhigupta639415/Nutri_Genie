@@ -77,6 +77,9 @@ export const getApiErrorMessage = (err, fallbackMessage) => {
   if (err?.isConfigError) {
     return API_CONFIG_ERROR;
   }
+  if (err?.response?.status === 503) {
+    return 'Server is starting up, please try again in 30 seconds';
+  }
   if (!err?.response || err.code === 'ECONNABORTED' || err.code === 'ERR_NETWORK' || err.code === 'ETIMEDOUT') {
     return 'Server is waking up, please try again in a few seconds';
   }
