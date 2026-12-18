@@ -18,12 +18,43 @@ import {
   Lock,
 } from 'lucide-react';
 
-import { resolveMealImage, SLOT_DEFAULTS } from '../utils/mealImageResolver';
+import { SLOT_DEFAULTS } from '../utils/mealImageResolver';
+import { useMealImage } from '../hooks/useMealImage';
 import { Button, Card, Badge, Skeleton, AnimatedCounter } from '../components/ui';
 import { PageContainer } from '../components/PageContainer';
 
-const getMealImage = (mealType, mealName) => {
-  return resolveMealImage(mealName, mealType);
+const MealCardImage = ({
+  day,
+  mealName,
+  mealType,
+  explicitImage,
+  excludeUrls,
+  onUrlResolved,
+  className,
+}) => {
+  const imageUrl = useMealImage(mealName, mealType, {
+    explicitImage,
+    excludeUrls,
+  });
+
+  useEffect(() => {
+    if (onUrlResolved && imageUrl) {
+      onUrlResolved(day, mealType, imageUrl);
+    }
+  }, [day, mealType, imageUrl, onUrlResolved]);
+
+  return (
+    <img
+      src={imageUrl}
+      alt={mealName}
+      className={className}
+      loading="lazy"
+      onError={(e) => {
+        e.target.onerror = null;
+        e.target.src = SLOT_DEFAULTS[mealType] || SLOT_DEFAULTS.lunch;
+      }}
+    />
+  );
 };
 
 const mealEmojis = {
@@ -44,6 +75,21 @@ const DURATION_PRESETS = [
 ];
 
 const DietPlan = () => {
+  const [resolvedMealImages, setResolvedMealImages] = useState({});
+
+  const handleMealImageResolved = useCallback((dayNum, mealType, url) => {
+    setResolvedMealImages((prev) => {
+      const dayMap = prev[dayNum] || {};
+      if (dayMap[mealType] === url) return prev;
+      return {
+        ...prev,
+        [dayNum]: {
+          ...dayMap,
+          [mealType]: url,
+        },
+      };
+    });
+  }, []);
   const { user } = useAuth();
   const [dietData, setDietData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -817,11 +863,19 @@ const DietPlan = () => {
 
                 {/* 4 Meal Slots Grid */}
                 <div className="p-6 sm:p-7 grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-                  {getMealTypesForDay(day).map((mealType) => {
+                  {getMealTypesForDay(day).map((mealType, slotIndex, slotList) => {
                     const meal = getMealForDay(day, mealType);
                     const isCompleted = isMealCompleted(day, mealType);
                     const isToggling = isMealToggling(day, mealType);
-                    const imageUrl = meal?.image || getMealImage(mealType, meal?.name);
+                    const dayResolved = resolvedMealImages[day] || {};
+                    const excludeUrls = slotList
+                      .slice(0, slotIndex)
+                      .map((earlierSlot) => dayResolved[earlierSlot])
+                      .filter(Boolean);
+                    const explicitImage =
+                      typeof meal?.image === 'string' && meal.image.trim().length > 0
+                        ? meal.image.trim()
+                        : '';
 
                     // Dynamic styling based on today vs future vs past
                     let cardClasses = 'group relative rounded-2xl overflow-hidden border transition-all ';
@@ -851,17 +905,16 @@ const DietPlan = () => {
                       >
                         {/* Food Image Container */}
                         <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
-                          <img
-                            src={imageUrl}
-                            alt={meal?.name}
+                          <MealCardImage
+                            day={day}
+                            mealName={meal?.name}
+                            mealType={mealType}
+                            explicitImage={explicitImage}
+                            excludeUrls={excludeUrls}
+                            onUrlResolved={handleMealImageResolved}
                             className={`w-full h-full object-cover transition-transform duration-500 ${
                               isToday ? 'group-hover:scale-105' : ''
                             } ${isCompleted ? 'saturate-75 opacity-70' : ''}`}
-                            loading="lazy"
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.src = SLOT_DEFAULTS[mealType] || SLOT_DEFAULTS.lunch;
-                            }}
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
 

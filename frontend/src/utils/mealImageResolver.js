@@ -3,29 +3,34 @@
  * Maps specific dish names, key ingredients, and categories to high-resolution,
  * visually matching food photography from Unsplash.
  *
- * All image URLs are verified HTTP 200 high-quality food photos.
+ * All image URLs are verified HTTP 200 food photos with zero duplicate IDs.
+ * Run `node scripts/check-images.js` to re-verify URLs and uniqueness.
  */
 
 // ─── Verified Food Photo Registry ──────────────────────────────────────────
 export const DISH_IMAGES = {
   // Specific Dal & Legume Dishes
-  rajma:                'https://images.unsplash.com/photo-1546833998-877b37c2e5c6?w=600&auto=format&fit=crop&q=80',
-  dal_makhani:          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600&auto=format&fit=crop&q=80',
+  rajma:                'https://upload.wikimedia.org/wikipedia/commons/4/43/Rajma_Chawal.JPG',
+  dal_makhani:          'https://upload.wikimedia.org/wikipedia/commons/0/0e/Dal-Makhani.jpg',
   dal_tadka:            'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
   chole:                'https://images.unsplash.com/photo-1607532941433-304659e8198a?w=600&auto=format&fit=crop&q=80',
-  sambar:               'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80',
+  sambar:               'https://upload.wikimedia.org/wikipedia/commons/1/15/Sambar.JPG',
 
-  // Paneer Dishes
+  // Paneer & Tandoori Dishes
   palak_paneer:         'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&auto=format&fit=crop&q=80',
   paneer_butter_masala: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=600&auto=format&fit=crop&q=80',
   matar_paneer:         'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=600&auto=format&fit=crop&q=80',
-  paneer_bhurji:        'https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=600&auto=format&fit=crop&q=80',
+  paneer_bhurji:        'https://upload.wikimedia.org/wikipedia/commons/3/3f/Homemade_Paneer_Bhurji.jpg',
+  paneer_tikka:         'https://upload.wikimedia.org/wikipedia/commons/2/2f/Tandoori_Paneer_Tikka.jpg',
+  grilled_paneer:       'https://upload.wikimedia.org/wikipedia/commons/f/f9/Panir_Tikka_Indian_cheese_grilled.jpg',
+  paneer_salad:         'https://upload.wikimedia.org/wikipedia/commons/5/53/Paneer_Salad.jpg',
+  tandoori:             'https://upload.wikimedia.org/wikipedia/commons/1/1a/Indian_Tandoori.jpg',
 
   // Flatbreads & Pancakes
-  besan_chilla:         'https://images.unsplash.com/photo-1526510747491-58f928ec870f?w=600&auto=format&fit=crop&q=80',
+  besan_chilla:         'https://upload.wikimedia.org/wikipedia/commons/8/89/Gram_flour_Chilla_%28Besan_ka_Cheela%29.JPG',
   aloo_paratha:         'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=600&auto=format&fit=crop&q=80',
   thepla_roti:          'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=600&auto=format&fit=crop&q=80',
-  naan_bread:           'https://images.unsplash.com/photo-1566843972142-a7fcb70de4a3?w=600&auto=format&fit=crop&q=80',
+  naan_bread:           'https://upload.wikimedia.org/wikipedia/commons/7/79/Butter_Naan.jpg',
 
   // South Indian Classics
   masala_dosa:          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=600&auto=format&fit=crop&q=80',
@@ -58,12 +63,12 @@ export const DISH_IMAGES = {
   chicken_curry:        'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=600&auto=format&fit=crop&q=80',
   fish_curry:           'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=600&auto=format&fit=crop&q=80',
   meat_dish:            'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop&q=80',
-  egg_bhurji:           'https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=600&auto=format&fit=crop&q=80',
+  egg_bhurji:           'https://upload.wikimedia.org/wikipedia/commons/f/fe/Home_made_Egg_Bhurji.jpg',
   boiled_eggs:          'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=600&auto=format&fit=crop&q=80',
 
   // Vegetables & Bowls
   bhindi_sabzi:         'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&auto=format&fit=crop&q=80',
-  curry_sabzi:          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600&auto=format&fit=crop&q=80',
+  curry_sabzi:          'https://upload.wikimedia.org/wikipedia/commons/e/e4/Mixed_Vegetable_Curry.JPG',
   fresh_salad:          'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=600&auto=format&fit=crop&q=80',
   vegetable_soup:       'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&auto=format&fit=crop&q=80',
   tofu_soy:             'https://images.unsplash.com/photo-1546069901-eacef0df6022?w=600&auto=format&fit=crop&q=80',
@@ -97,9 +102,13 @@ const MATCH_RULES = [
   { pattern: /\b(palak\s*paneer|saag\s*paneer|spinach\s*paneer)\b/i,            image: DISH_IMAGES.palak_paneer },
   { pattern: /\b(matar\s*paneer|mutter\s*paneer)\b/i,                          image: DISH_IMAGES.matar_paneer },
   { pattern: /\b(paneer\s*bhurji)\b/i,                                         image: DISH_IMAGES.paneer_bhurji },
-  { pattern: /\b(paneer\s*butter\s*masala|shahi\s*paneer|paneer\s*tikka|paneer)\b/i, image: DISH_IMAGES.paneer_butter_masala },
+  { pattern: /\b(tandoori\s*paneer\s*tikka|paneer\s*tikka)\b/i,                image: DISH_IMAGES.paneer_tikka },
+  { pattern: /\b(grilled\s*paneer|roasted\s*paneer|pan[- ]seared\s*paneer)\b/i, image: DISH_IMAGES.grilled_paneer },
+  { pattern: /\b(paneer\s*salad)\b/i,                                          image: DISH_IMAGES.paneer_salad },
   { pattern: /\b(butter\s*chicken|murgh\s*makhani)\b/i,                         image: DISH_IMAGES.butter_chicken },
   { pattern: /\b(tandoori\s*chicken|chicken\s*tikka)\b/i,                       image: DISH_IMAGES.tandoori_chicken },
+  { pattern: /\b(tandoori)\b/i,                                                image: DISH_IMAGES.tandoori },
+  { pattern: /\b(paneer\s*butter\s*masala|shahi\s*paneer|kadai\s*paneer|paneer)\b/i, image: DISH_IMAGES.paneer_butter_masala },
   { pattern: /\b(egg\s*bhurji|scrambled\s*egg)\b/i,                            image: DISH_IMAGES.egg_bhurji },
   { pattern: /\b(thepla|methi\s*thepla)\b/i,                                   image: DISH_IMAGES.thepla_roti },
   { pattern: /\b(aloo\s*paratha|paneer\s*paratha|stuffed\s*paratha|paratha)\b/i, image: DISH_IMAGES.aloo_paratha },

@@ -2,7 +2,11 @@ const express = require('express');
 const router = express.Router();
 const { getDietPlan, getAlternatives, updateProgress, resetProgress, getProgressStats } = require('../controllers/dietController');
 const { generateDietPlan, getCachedPlan } = require('../controllers/geminiDietController');
+const { getMealImage } = require('../controllers/mealImageController');
 const { protect } = require('../middleware/auth');
+
+// Dish image lookup (Pexels Search API + MongoDB cache)
+router.get('/meal-image', protect, getMealImage);
 
 // Gemini-powered diet plan generation
 router.post('/generate', protect, generateDietPlan);
