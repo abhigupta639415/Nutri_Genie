@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -123,8 +123,8 @@ const DietPlan = () => {
 
         if (!forceRegen) {
           try {
-            const cachedRes = await axios.get(
-              `${process.env.REACT_APP_API_URL}/api/diet/cached?weeks=${weeks}&days=${days}&unit=${unit}`
+            const cachedRes = await api.get(
+              `/api/diet/cached?weeks=${weeks}&days=${days}&unit=${unit}`
             );
             if (
               cachedRes.data.hasCachedPlan &&
@@ -147,7 +147,7 @@ const DietPlan = () => {
 
         setGenerating(true);
         try {
-          const genRes = await axios.post(`${process.env.REACT_APP_API_URL}/api/diet/generate`, {
+          const genRes = await api.post('/api/diet/generate', {
             planDurationWeeks: weeks,
             planDurationDays: days,
             durationUnit: unit,
@@ -172,7 +172,7 @@ const DietPlan = () => {
         }
 
         try {
-          const fallbackRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/diet/cached`);
+          const fallbackRes = await api.get('/api/diet/cached');
           if (fallbackRes.data.hasCachedPlan && fallbackRes.data.plan) {
             setDietData(fallbackRes.data);
             const activeWeeks = fallbackRes.data.planDurationWeeks || 4;
@@ -334,8 +334,8 @@ const DietPlan = () => {
     try {
       const token = localStorage.getItem('token');
       const meal = getMealForDay(day, mealType);
-      const res = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/diet/toggle-meal`,
+      const res = await api.post(
+        '/api/diet/toggle-meal',
         {
           key,
           mealId: mealType,
@@ -411,7 +411,7 @@ const DietPlan = () => {
       localStorage.removeItem(getMealsStorageKey());
     } catch (e) {}
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/diet/reset`);
+      const res = await api.post('/api/diet/reset');
       if (res.data?.startDate) {
         setDietData((prev) =>
           prev ? { ...prev, startDate: res.data.startDate, planStartDate: res.data.startDate, completedMeals: [] } : prev

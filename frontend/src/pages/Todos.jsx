@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus,
@@ -55,7 +55,7 @@ const Todos = () => {
 
   const fetchTodos = async () => {
     try {
-      let url = `${process.env.REACT_APP_API_URL}/api/todos?`;
+      let url = '/api/todos?';
       if (filterCompleted !== 'all') {
         url += `completed=${filterCompleted === 'completed'}&`;
       }
@@ -63,7 +63,7 @@ const Todos = () => {
         url += `category=${filterCategory}`;
       }
 
-      const response = await axios.get(url);
+      const response = await api.get(url);
       setTodos(response.data);
     } catch (error) {
       console.error('Error fetching todos:', error);
@@ -74,7 +74,7 @@ const Todos = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await axios.get(`${process.env.REACT_APP_API_URL}/api/todos/stats`);
+      const response = await api.get('/api/todos/stats');
       setStats(response.data);
     } catch (error) {
       console.error('Error fetching stats:', error);
@@ -84,7 +84,7 @@ const Todos = () => {
   const handleAddTodo = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${process.env.REACT_APP_API_URL}/api/todos`, newTodo);
+      await api.post('/api/todos', newTodo);
       setShowAddModal(false);
       resetForm();
       fetchTodos();
@@ -96,7 +96,7 @@ const Todos = () => {
 
   const handleToggleTodo = async (id) => {
     try {
-      await axios.patch(`${process.env.REACT_APP_API_URL}/api/todos/${id}/toggle`);
+      await api.patch(`/api/todos/${id}/toggle`);
       fetchTodos();
       fetchStats();
     } catch (error) {
@@ -107,7 +107,7 @@ const Todos = () => {
   const handleDeleteTodo = async (id) => {
     if (window.confirm('Are you sure you want to delete this task?')) {
       try {
-        await axios.delete(`${process.env.REACT_APP_API_URL}/api/todos/${id}`);
+        await api.delete(`/api/todos/${id}`);
         fetchTodos();
         fetchStats();
       } catch (error) {
@@ -119,7 +119,7 @@ const Todos = () => {
   const handleEditTodo = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${process.env.REACT_APP_API_URL}/api/todos/${editingTodo._id}`, editingTodo);
+      await api.put(`/api/todos/${editingTodo._id}`, editingTodo);
       setEditingTodo(null);
       fetchTodos();
       fetchStats();

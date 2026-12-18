@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Dumbbell,
@@ -208,8 +208,8 @@ const Workout = () => {
     const durationParam = storedDurationDays ? `&days=${storedDurationDays}` : '';
 
     try {
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/workout/plan?goal=${selectedGoal}&level=${selectedLevel}${durationParam}`,
+      const res = await api.get(
+        `/api/workout/plan?goal=${selectedGoal}&level=${selectedLevel}${durationParam}`,
         { headers: authHeaders }
       );
 
@@ -240,7 +240,7 @@ const Workout = () => {
     try {
       const token = localStorage.getItem('token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/workout/week-status`, {
+      const res = await api.get('/api/workout/week-status', {
         headers: authHeaders,
       });
 
@@ -315,8 +315,8 @@ const Workout = () => {
     try {
       const token = localStorage.getItem('token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/workout/toggle`,
+      await api.post(
+        '/api/workout/toggle',
         {
           day: dayNum,
           date: dayInfo.dateString,
@@ -354,8 +354,8 @@ const Workout = () => {
     try {
       const token = localStorage.getItem('token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/workout/reset`,
+      const res = await api.post(
+        '/api/workout/reset',
         {},
         { headers: authHeaders }
       );

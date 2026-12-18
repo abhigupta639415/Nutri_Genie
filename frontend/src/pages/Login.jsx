@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../api';
 import { motion } from 'framer-motion';
 import { Mail, Lock, AlertCircle, Sparkles, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Button, Card } from '../components/ui';
@@ -42,7 +43,7 @@ const Login = () => {
         });
         return;
       }
-      setError(err.response?.data?.message || 'Login failed. Please verify your credentials.');
+      setError(getApiErrorMessage(err, 'Login failed. Please verify your credentials.'));
     } finally {
       setLoading(false);
     }
@@ -157,12 +158,18 @@ const Login = () => {
               type="submit"
               variant="primary"
               size="lg"
+              disabled={loading}
               isLoading={loading}
               rightIcon={ArrowRight}
               className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25 mt-2"
             >
-              Sign In to Dashboard
+              {loading ? 'Signing In...' : 'Sign In to Dashboard'}
             </Button>
+            {loading && (
+              <p className="text-xs text-center text-slate-500 dark:text-slate-400">
+                Connecting to server — if idle, wake-up may take a few seconds...
+              </p>
+            )}
           </form>
 
           {/* Footer link */}

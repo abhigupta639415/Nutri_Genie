@@ -24,7 +24,8 @@ const {
   verifyEmail,
   resendVerificationCode,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  testEmail
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 
@@ -40,6 +41,9 @@ router.post('/verify-otp', verifyOtp);
 // Password Reset Endpoints
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
+
+// Debug helper (protected by x-admin-key header)
+router.post('/test-email', testEmail);
 
 // Backwards-compatible aliases
 router.post('/verify-email', verifyEmail);

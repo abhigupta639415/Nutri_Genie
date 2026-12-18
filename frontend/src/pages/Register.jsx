@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../api';
 import { motion } from 'framer-motion';
 import {
   User,
@@ -56,13 +57,24 @@ const Register = () => {
 
     try {
       const result = await register(data);
+      const emailSent = result?.emailSent !== false;
+      const emailError = !emailSent
+        ? result?.emailError || result?.message || 'Verification email could not be sent. Please click Resend OTP below.'
+        : '';
+
+      if (!emailSent) {
+        setError(emailError);
+      }
+
       navigate('/verify-email', {
         state: {
           email: result?.email || data.email,
+          emailSent,
+          emailError,
         },
       });
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Please check your inputs.');
+      setError(getApiErrorMessage(err, 'Registration failed. Please check your inputs.'));
     } finally {
       setLoading(false);
     }

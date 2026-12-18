@@ -1,29 +1,39 @@
-const Brevo = require('@getbrevo/brevo');
 const axios = require('axios');
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+const DEFAULT_FRONTEND_URL = 'https://frontend-blush-nine-11.vercel.app';
+
+const sanitizeEnvValue = (val = '') =>
+  String(val)
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+
+const getFrontendUrl = () =>
+  sanitizeEnvValue(process.env.FRONTEND_URL || DEFAULT_FRONTEND_URL).replace(/\/+$/, '');
 
 /**
- * Sends transactional email via Brevo TransactionalEmailsApi (HTTPS on port 443).
+ * Sends transactional email via Brevo REST API (HTTPS on port 443).
  * Operates reliably on cloud environments (like Render) with no SMTP port restrictions.
  */
 const sendEmail = async (to, subject, text, html) => {
   // Read key with fallbacks and sanitize against quotes or accidental whitespace/newlines
-  const rawKey = process.env.BREVO_API_KEY || process.env.BREVO_KEY || process.env.BREVO_APIKEY || process.env.SENDINBLUE_API_KEY || '';
-  const apiKey = rawKey
-    .replace(/^["']|["']$/g, '')
+  const rawKey =
+    process.env.BREVO_API_KEY ||
+    process.env.BREVO_KEY ||
+    process.env.BREVO_APIKEY ||
+    process.env.SENDINBLUE_API_KEY ||
+    '';
+  const apiKey = sanitizeEnvValue(rawKey)
     .replace(/[\r\n\t ]/g, '')
     .trim();
 
-  const senderEmail = (process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_USER || 'nutrigeniehealth@gmail.com')
-    .replace(/^["']|["']$/g, '')
-    .trim();
-  const senderName = (process.env.BREVO_SENDER_NAME || 'NutriGenie')
-    .replace(/^["']|["']$/g, '')
-    .trim();
+  // Sender email must come ONLY from BREVO_SENDER_EMAIL (no hardcoded fallback)
+  const senderEmail = sanitizeEnvValue(process.env.BREVO_SENDER_EMAIL || '');
+  const senderName = sanitizeEnvValue(process.env.BREVO_SENDER_NAME || 'NutriGenie');
 
   if (!apiKey) {
-    const errorMsg = 'BREVO_API_KEY environment variable is not configured in Render.';
+    const errorMsg = 'BREVO_API_KEY environment variable is not configured.';
     console.error(`[EMAIL SERVICE - BREVO] Configuration error: ${errorMsg}`);
     return {
       success: false,
@@ -32,14 +42,27 @@ const sendEmail = async (to, subject, text, html) => {
     };
   }
 
+  if (!senderEmail) {
+    const errorMsg =
+      'BREVO_SENDER_EMAIL environment variable is not configured. Set it to a sender verified in Brevo > Senders, Domains & IPs.';
+    console.error(`[EMAIL SERVICE - BREVO] Configuration error: ${errorMsg}`);
+    return {
+      success: false,
+      code: 'MISSING_BREVO_SENDER_EMAIL',
+      error: errorMsg
+    };
+  }
+
   const keyPrefix = apiKey.substring(0, 8);
-  const keySuffix = apiKey.substring(apiKey.length - 4);
+  const keySuffix = apiKey.length > 4 ? apiKey.substring(apiKey.length - 4) : '';
   const keyLength = apiKey.length;
   console.log(`[EMAIL SERVICE - BREVO] Sending email to: ${to} from: ${senderEmail}`);
   console.log(`[EMAIL SERVICE - BREVO] Using API Key: ${keyPrefix}...${keySuffix} (length: ${keyLength})`);
 
   if (!apiKey.startsWith('xkeysib-')) {
-    console.warn(`[EMAIL SERVICE - BREVO] WARNING: The loaded key does NOT start with 'xkeysib-'. You might have copied an SMTP Key instead of a REST API Key from Brevo.`);
+    console.warn(
+      `[EMAIL SERVICE - BREVO] WARNING: The loaded key does NOT start with 'xkeysib-'. You might have copied an SMTP Key instead of a REST API Key from Brevo.`
+    );
   }
 
   const emailPayload = {
@@ -59,31 +82,6 @@ const sendEmail = async (to, subject, text, html) => {
   };
 
   try {
-    // 1. Send via Brevo SDK
-    if (Brevo.BrevoClient) {
-      const client = new Brevo.BrevoClient({ apiKey });
-      const result = await client.transactionalEmails.sendTransacEmail(emailPayload);
-      const messageId = result?.messageId || result?.messageIds?.[0] || 'sent';
-      console.log(`[EMAIL SERVICE - BREVO] Email sent successfully via Brevo SDK to ${to} (Message ID: ${messageId})`);
-      return {
-        success: true,
-        data: result,
-        messageId
-      };
-    } else if (Brevo.TransactionalEmailsApi) {
-      const apiInstance = new Brevo.TransactionalEmailsApi();
-      apiInstance.setApiKey(Brevo.TransactionalEmailsApiApiKeys?.apiKey || 0, apiKey);
-      const result = await apiInstance.sendTransacEmail(emailPayload);
-      const messageId = result?.messageId || 'sent';
-      console.log(`[EMAIL SERVICE - BREVO] Email sent successfully via Brevo SDK to ${to} (Message ID: ${messageId})`);
-      return {
-        success: true,
-        data: result,
-        messageId
-      };
-    }
-
-    // 2. Direct Brevo REST API fallback via axios
     const response = await axios.post(BREVO_API_URL, emailPayload, {
       headers: {
         'api-key': apiKey,
@@ -94,19 +92,22 @@ const sendEmail = async (to, subject, text, html) => {
     });
 
     const messageId = response.data?.messageId || response.headers?.['message-id'];
-    console.log(`[EMAIL SERVICE - BREVO] Email sent successfully via Brevo REST API to ${to} (Message ID: ${messageId})`);
+    console.log(
+      `[EMAIL SERVICE - BREVO] Email sent successfully to ${to} (Status: ${response.status}, Message ID: ${messageId})`
+    );
     return {
       success: true,
+      status: response.status,
       data: response.data,
       messageId
     };
   } catch (error) {
-    const brevoData = error.response?.data || error.body;
-    const statusCode = error.response?.status || error.statusCode;
+    const statusCode = error.response?.status;
+    const brevoData = error.response?.data;
 
-    console.error('[EMAIL SERVICE - BREVO] Full delivery error details:', {
+    console.error('[EMAIL SERVICE - BREVO] Delivery failed:', {
       status: statusCode,
-      data: brevoData,
+      body: brevoData,
       message: error.message,
       keyPreview: `${keyPrefix}... (length: ${keyLength})`
     });
@@ -115,19 +116,28 @@ const sendEmail = async (to, subject, text, html) => {
     let specificCode = brevoData?.code || (statusCode ? `HTTP_${statusCode}` : 'BREVO_ERROR');
 
     // Diagnose common Brevo API issues
-    if (statusCode === 401 || specificCode === 'unauthorized' || (specificMessage && specificMessage.includes('Key not found'))) {
+    if (
+      statusCode === 401 ||
+      specificCode === 'unauthorized' ||
+      (typeof specificMessage === 'string' && specificMessage.includes('Key not found'))
+    ) {
       specificCode = 'BREVO_UNAUTHORIZED';
       const isCorrectPrefix = apiKey.startsWith('xkeysib-');
       specificMessage = isCorrectPrefix
-        ? `Invalid Brevo API key (Key starts with 'xkeysib-' and has length ${keyLength}). Please generate a fresh API key in Brevo (SMTP & API > API Keys tab) and paste it into Render.`
-        : `Invalid Brevo API key: The key loaded in Render does NOT start with 'xkeysib-'. You likely copied an SMTP Key instead of an API Key. In Brevo, navigate to SMTP & API, click the 'API Keys' tab (NOT the SMTP tab), generate an API Key, and update BREVO_API_KEY in Render.`;
-    } else if (statusCode === 400 && specificMessage.toLowerCase().includes('sender')) {
+        ? `Invalid Brevo API key (starts with 'xkeysib-', length ${keyLength}). Please generate a fresh API key in Brevo (SMTP & API > API Keys tab) and update BREVO_API_KEY.`
+        : `Invalid Brevo API key: the key does NOT start with 'xkeysib-'. You likely copied an SMTP Key instead of an API Key. In Brevo, go to SMTP & API > API Keys tab, generate an API Key, and update BREVO_API_KEY.`;
+    } else if (
+      statusCode === 400 &&
+      typeof specificMessage === 'string' &&
+      specificMessage.toLowerCase().includes('sender')
+    ) {
       specificCode = 'BREVO_SENDER_UNVERIFIED';
       specificMessage = `Sender email "${senderEmail}" is not verified in Brevo. Log in to Brevo > Senders, Domains & IPs and verify ${senderEmail}.`;
     }
 
     return {
       success: false,
+      status: statusCode,
       code: specificCode,
       error: specificMessage,
       details: brevoData || error.message
@@ -406,7 +416,7 @@ async function sendRegisterationEmail(userEmail, userName) {
                   <table cellpadding="0" cellspacing="0" style="margin:0 auto 20px;">
                     <tr>
                       <td style="border-radius:8px; background:linear-gradient(135deg,#4f46e5,#7c3aed);">
-                        <a href="https://nutrigenie.vercel.app/"
+                        <a href="${getFrontendUrl()}/"
                            style="display:inline-block; padding:14px 36px; font-size:15px; color:#ffffff; text-decoration:none; font-weight:600; border-radius:8px;">
                           Go to Dashboard →
                         </a>
@@ -543,7 +553,7 @@ async function sendLoginEmail(userEmail, userName, loginDetails = {}) {
                   <table cellpadding="0" cellspacing="0" style="margin:0 auto;">
                     <tr>
                       <td style="border-radius:8px; background:linear-gradient(135deg,#ef4444,#dc2626);">
-                        <a href="https://netflixgpt-khaki.vercel.app/reset-password"
+                        <a href="${getFrontendUrl()}/forgot-password"
                            style="display:inline-block; padding:14px 36px; font-size:15px; color:#ffffff; text-decoration:none; font-weight:600; border-radius:8px;">
                           Secure My Account →
                         </a>

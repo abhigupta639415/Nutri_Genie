@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Bot, User, RefreshCw } from 'lucide-react';
 import { Button, Card, Badge } from '../components/ui';
@@ -51,7 +51,7 @@ const Chatbot = () => {
     setLoading(true);
 
     try {
-      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/chatbot/chat`, {
+      const response = await api.post('/api/chatbot/chat', {
         message: userText,
       });
 

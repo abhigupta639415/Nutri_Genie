@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../api';
 import { motion } from 'framer-motion';
 import { MailCheck, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { Button, Card } from '../components/ui';
@@ -13,14 +14,33 @@ const VerifyEmail = () => {
   const { verifyOtp, sendOtp, verifyEmail, resendVerificationCode } = useAuth();
 
   const emailFromState = location.state?.email || '';
+  const initialEmailSent = location.state?.emailSent !== false;
+  const initialEmailError = location.state?.emailError || '';
 
   const [email, setEmail] = useState(emailFromState);
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    !initialEmailSent
+      ? initialEmailError || 'Verification email could not be sent. Please click Resend OTP below.'
+      : ''
+  );
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (location.state?.email) {
+      setEmail(location.state.email);
+    }
+    if (location.state?.emailSent === false) {
+      setError(
+        location.state.emailError ||
+          'Verification email could not be sent. Please click Resend OTP below.'
+      );
+      setCooldown(0);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -48,7 +68,7 @@ const VerifyEmail = () => {
       await verifyFn(email, code);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Verification failed. Please check the 6-digit code.');
+      setError(getApiErrorMessage(err, 'Verification failed. Please check the 6-digit code.'));
     } finally {
       setLoading(false);
     }
@@ -70,11 +90,11 @@ const VerifyEmail = () => {
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       if (err.response?.status === 429) {
-        const wait = err.response.data?.waitSeconds || 60;
+        const wait = err.response.data?.waitSeconds || RESEND_COOLDOWN_SECONDS;
         setCooldown(wait);
         setError(err.response.data?.message || `Please wait ${wait} seconds before requesting a new OTP.`);
       } else {
-        setError(err.response?.data?.message || 'Could not send OTP. Please try again later.');
+        setError(getApiErrorMessage(err, 'Could not send OTP. Please try again later.'));
       }
     } finally {
       setResending(false);
@@ -190,19 +210,22 @@ const VerifyEmail = () => {
           <div className="mt-8 pt-6 border-t border-slate-200/80 dark:border-white/10 space-y-3">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Didn't receive the verification email?{' '}
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resending || cooldown > 0}
-                className="font-bold text-cyan-600 dark:text-cyan-400 hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
-              >
-                {cooldown > 0
-                  ? `Resend in ${cooldown}s`
-                  : resending
-                  ? 'Sending...'
-                  : 'Resend code'}
-              </button>
             </p>
+            <Button
+              type="button"
+              variant={!initialEmailSent ? 'primary' : 'outline'}
+              size="md"
+              onClick={handleResend}
+              disabled={resending || cooldown > 0}
+              isLoading={resending}
+              className="w-full justify-center text-sm font-bold"
+            >
+              {cooldown > 0
+                ? `Resend OTP in ${cooldown}s`
+                : resending
+                ? 'Sending OTP...'
+                : 'Resend OTP'}
+            </Button>
 
             <div>
               <Link

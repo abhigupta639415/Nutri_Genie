@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
@@ -105,8 +105,8 @@ const Dashboard = () => {
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
       // Log to Progress collection in MongoDB so today's entry and weight trajectory are updated
-      await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/progress`,
+      await api.post(
+        '/api/progress',
         { weight: val },
         { headers: authHeaders }
       );
@@ -162,8 +162,8 @@ const Dashboard = () => {
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [dietResponse, progressResponse] = await Promise.all([
-        axios.get(`${process.env.REACT_APP_API_URL}/api/diet/plan`, { headers: authHeaders }),
-        axios.get(`${process.env.REACT_APP_API_URL}/api/progress/summary?period=week`, { headers: authHeaders }),
+        api.get('/api/diet/plan', { headers: authHeaders }),
+        api.get('/api/progress/summary?period=week', { headers: authHeaders }),
       ]);
 
       setStats({
@@ -224,7 +224,7 @@ const Dashboard = () => {
       localStorage.setItem(getDurationKey(), String(days));
 
       // Trigger Gemini diet plan generation dynamically
-      const genRes = await axios.post(`${process.env.REACT_APP_API_URL}/api/diet/generate`, {
+      const genRes = await api.post('/api/diet/generate', {
         planDurationWeeks: weeks,
         planDurationDays: days,
         durationUnit,

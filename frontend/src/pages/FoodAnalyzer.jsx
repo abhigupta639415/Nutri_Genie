@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { motion } from 'framer-motion';
 import {
   Camera,
@@ -78,7 +78,7 @@ const FoodAnalyzer = () => {
     formData.append('image', selectedImage);
 
     try {
-      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/food/analyze`, formData, {
+      const response = await api.post('/api/food/analyze', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },

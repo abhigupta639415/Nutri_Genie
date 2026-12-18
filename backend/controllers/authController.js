@@ -24,10 +24,14 @@ const OTP_RATE_LIMIT_MS = 60 * 1000;  // 60 seconds rate limit per email
 // @access  Public
 const register = async (req, res) => {
   try {
-    const { name, email, password, age, gender, weight, height, goal, activityLevel, dietaryPreference } = req.body;
+    const { name, email, password, age, gender, weight, height, goal, activityLevel, dietaryPreference } = req.body || {};
 
-    // Check if user exists
-    const normalizedEmail = email ? email.toLowerCase().trim() : '';
+    const normalizedEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+    if (!normalizedEmail) {
+      return res.status(400).json({ message: 'Please provide a valid email address' });
+    }
+
+    // Check if user exists (unique index also enforced at DB level via User schema)
     const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists with this email' });
@@ -60,8 +64,18 @@ const register = async (req, res) => {
     });
 
     if (user) {
-      // Send real OTP via Brevo transactional email API
-      const emailResult = await emailService.sendOTPEmail(user.email, user.name, otp);
+      // Send real OTP via Brevo REST API — never block or fail registration if email fails
+      let emailResult;
+      try {
+        emailResult = await emailService.sendOTPEmail(user.email, user.name, otp);
+      } catch (emailErr) {
+        console.error(`[AUTH] Exception while sending initial OTP email to ${user.email}:`, emailErr);
+        emailResult = {
+          success: false,
+          code: emailErr.code || 'EMAIL_DISPATCH_EXCEPTION',
+          error: emailErr.message || 'Failed to send verification email.'
+        };
+      }
 
       if (!emailResult.success) {
         console.error(`[AUTH] Failed to deliver initial OTP email to ${user.email}:`, {
@@ -71,19 +85,27 @@ const register = async (req, res) => {
         });
       }
 
-      res.status(201).json({
+      return res.status(201).json({
         success: true,
         message: emailResult.success
           ? 'Registration successful. Please check your email for the 6-digit verification code.'
-          : `Registration successful, but email delivery failed: ${emailResult.error}`,
+          : 'Account created, but we could not send the verification email. Please click Resend OTP to try again.',
         email: user.email,
-        emailSent: emailResult.success,
-        emailError: emailResult.success ? null : emailResult.error
+        emailSent: Boolean(emailResult.success),
+        emailError: emailResult.success ? null : (emailResult.error || 'Failed to deliver verification email.')
       });
     }
+
+    return res.status(500).json({ message: 'Unable to create user account.' });
   } catch (error) {
     console.error('Error in register:', error);
-    res.status(400).json({ message: error.message });
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'User already exists with this email' });
+    }
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: error.message || 'Internal server error during registration.' });
   }
 };
 
@@ -200,10 +222,10 @@ const sendOtp = async (req, res) => {
 // @access  Public
 const verifyOtp = async (req, res) => {
   try {
-    const { email, otp, verificationCode } = req.body;
-    const submittedOtp = (otp || verificationCode || '').toString().trim();
+    const { email, otp, verificationCode } = req.body || {};
+    const submittedOtp = String(otp ?? verificationCode ?? '').trim();
 
-    if (!email || !submittedOtp) {
+    if (!email || typeof email !== 'string' || !submittedOtp) {
       return res.status(400).json({ message: 'Please provide both email and 6-digit OTP' });
     }
 
@@ -218,12 +240,12 @@ const verifyOtp = async (req, res) => {
       return res.status(400).json({ message: 'Email is already verified' });
     }
 
-    const storedOtp = user.otp || user.verificationToken;
-    if (!storedOtp) {
+    const storedOtp = user.otp ?? user.verificationToken;
+    if (storedOtp === null || storedOtp === undefined || String(storedOtp).trim() === '') {
       return res.status(400).json({ message: 'No OTP request found. Please request a new OTP.' });
     }
 
-    if (storedOtp !== submittedOtp) {
+    if (String(storedOtp).trim() !== submittedOtp) {
       return res.status(400).json({ message: 'Invalid OTP code. Please check your email and try again.' });
     }
 
@@ -232,7 +254,7 @@ const verifyOtp = async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
     }
 
-    // Mark as verified and clear OTP fields (Requirement 6)
+    // Mark as verified and clear OTP fields
     user.isVerified = true;
     user.otp = null;
     user.otpExpiry = null;
@@ -241,10 +263,7 @@ const verifyOtp = async (req, res) => {
     user.verificationTokenExpires = null;
     await user.save();
 
-    // Welcome email (fire-and-forget)
-
-
-    res.json({
+    return res.json({
       success: true,
       message: 'Email verified successfully',
       _id: user._id,
@@ -254,7 +273,7 @@ const verifyOtp = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in verifyOtp:', error);
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message || 'Internal server error during OTP verification.' });
   }
 };
 
@@ -267,10 +286,16 @@ const resendVerificationCode = sendOtp;
 // @access  Public
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
+
+    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Please provide both email and password' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
 
     // Check for user
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
     if (!user) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
@@ -291,16 +316,15 @@ const login = async (req, res) => {
       });
     }
 
-
-    res.json({
+    return res.json({
       _id: user._id,
       name: user.name,
       email: user.email,
       token: generateToken(user._id)
     });
-
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error('Error in login:', error);
+    return res.status(500).json({ message: error.message || 'Internal server error during login.' });
   }
 };
 
@@ -419,8 +443,8 @@ const forgotPassword = async (req, res) => {
       process.env.FRONTEND_URL ||
       process.env.CLIENT_URL ||
       req.headers.origin ||
-      'https://nutrigenie.vercel.app'
-    ).replace(/\/$/, '');
+      'https://frontend-blush-nine-11.vercel.app'
+    ).trim().replace(/\/+$/, '');
 
     const resetUrl = `${frontendBaseUrl}/reset-password?token=${rawToken}`;
 
@@ -516,6 +540,66 @@ const resetPassword = async (req, res) => {
   }
 };
 
+// @desc    Send a diagnostic test email via Brevo (protected by x-admin-key)
+// @route   POST /api/auth/test-email
+// @access  Admin Key
+const testEmail = async (req, res) => {
+  try {
+    const configuredAdminKey = process.env.ADMIN_KEY;
+    if (!configuredAdminKey) {
+      return res.status(503).json({
+        success: false,
+        message: 'ADMIN_KEY environment variable is not configured on the server.'
+      });
+    }
+
+    const providedKey = req.headers['x-admin-key'];
+    if (!providedKey || typeof providedKey !== 'string') {
+      return res.status(401).json({
+        success: false,
+        message: 'Missing x-admin-key header.'
+      });
+    }
+
+    const expectedBuf = Buffer.from(configuredAdminKey);
+    const providedBuf = Buffer.from(providedKey);
+    if (
+      expectedBuf.length !== providedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, providedBuf)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid x-admin-key header.'
+      });
+    }
+
+    const { to, email } = req.body || {};
+    const targetEmail = String(to || email || '').trim();
+    if (!targetEmail || !/^\S+@\S+\.\S+$/.test(targetEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid recipient email in body field "to" or "email".'
+      });
+    }
+
+    const subject = 'NutriGenie Brevo Test Email';
+    const text = `This is a diagnostic test email from NutriGenie sent at ${new Date().toISOString()}.`;
+    const html = `<p>This is a diagnostic test email from <strong>NutriGenie</strong>.</p><p>Sent at: ${new Date().toISOString()}</p>`;
+
+    const result = await emailService.sendEmail(targetEmail, subject, text, html);
+    return res.status(result.success ? 200 : 500).json({
+      to: targetEmail,
+      ...result
+    });
+  } catch (error) {
+    console.error('[AUTH test-email] Error:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Internal server error while sending test email.'
+    });
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -526,5 +610,6 @@ module.exports = {
   verifyEmail,
   resendVerificationCode,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  testEmail
 };
