@@ -25,6 +25,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
+    "build:theme": "astryx theme build src/theme/nutrigenieTheme.mjs --out src/theme/built/nutrigenie.css",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },
