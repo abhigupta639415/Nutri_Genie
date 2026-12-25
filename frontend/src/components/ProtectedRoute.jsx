@@ -9,7 +9,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#090D16] px-4 transition-colors">
+      <div className="min-h-screen flex items-center justify-center bg-page px-4 transition-colors">
         <div className="text-center max-w-sm">
           {/* Glowing brand loader */}
           <div className="relative w-20 h-20 mx-auto mb-6 flex items-center justify-center">
@@ -18,7 +18,7 @@ const ProtectedRoute = ({ children }) => {
               transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
               className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-cyan-500 via-teal-400 to-indigo-600 p-[2px] opacity-80"
             >
-              <div className="w-full h-full bg-white dark:bg-[#090D16] rounded-3xl" />
+              <div className="w-full h-full bg-page rounded-3xl" />
             </motion.div>
             <motion.div
               animate={{ scale: [1, 1.1, 1] }}

@@ -3,17 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
+    "@astryxdesign/core": "^0.7.35",
+    "@astryxdesign/theme-neutral": "^0.7.35",
+    "@fontsource-variable/anek-latin": "^6.0.0",
+    "@stylexjs/stylex": "^0.19.2",
     "axios": "^1.6.2",
     "caniuse-lite": "1.0.30001810",
     "framer-motion": "^13.2.0",
-    "lucide-react": "^0.294.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "lucide-react": "^0.500.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^6.20.1",
     "react-scripts": "^5.0.1",
     "recharts": "^2.10.3"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.35",
     "autoprefixer": "^10.4.16",
     "postcss": "^8.4.32",
     "tailwindcss": "^3.4.0"
@@ -21,6 +26,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
+    "build:theme": "astryx theme build src/theme/nutrigenieTheme.mjs --out src/theme/built/nutrigenie.css",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },

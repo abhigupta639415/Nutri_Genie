@@ -1,44 +1,95 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { Pencil, SlidersHorizontal } from 'lucide-react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { useAuth } from '../context/AuthContext';
 import api from '../api';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Activity,
-  Target,
-  TrendingUp,
-  Flame,
-  Calendar,
-  Settings,
-  Save,
-  ChevronDown,
-  ChevronUp,
-  Utensils,
-  Dumbbell,
-  CheckSquare,
-  Bot,
-  Lightbulb,
-  Check,
-  ArrowRight,
-  Pencil,
-  X,
-} from 'lucide-react';
-import { Button, Card, CardHeader, CardTitle, Badge, AnimatedCounter, Skeleton } from '../components/ui';
 import { PageContainer } from '../components/PageContainer';
+import Thali from '../components/Thali';
+import { slotLabels } from '../data/sampleDays';
 
-const goalMap = {
-  weight_loss: 'Weight Loss',
-  weight_gain: 'Weight Gain',
-  muscle_gain: 'Muscle Gain',
-  maintenance: 'Maintenance',
+const goalOptions = [
+  { value: 'weight_loss', label: 'Lose weight' },
+  { value: 'weight_gain', label: 'Gain weight' },
+  { value: 'muscle_gain', label: 'Build muscle' },
+  { value: 'maintenance', label: 'Stay at my weight' },
+];
+
+const activityOptions = [
+  { value: 'sedentary', label: 'Mostly sitting' },
+  { value: 'light', label: 'Light, 1-2 workouts a week' },
+  { value: 'moderate', label: 'Moderate, 3-5 workouts a week' },
+  { value: 'active', label: 'Active, workout every day' },
+  { value: 'very_active', label: 'Very active, athlete' },
+];
+
+// Only the diets the backend accepts (see dietaryPreference in backend/models/User.js).
+const dietOptions = [
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'non_vegetarian', label: 'Non-vegetarian' },
+  { value: 'vegan', label: 'Vegan' },
+  { value: 'diabetic_friendly', label: 'Diabetic-friendly' },
+];
+
+const durationOptions = [
+  { value: 'weeks-1', label: '1 week' },
+  { value: 'weeks-2', label: '2 weeks' },
+  { value: 'weeks-4', label: '4 weeks' },
+  { value: 'weeks-8', label: '8 weeks' },
+  { value: 'weeks-12', label: '12 weeks' },
+  { value: 'days-30', label: '30 days' },
+  { value: 'custom', label: 'Another length' },
+];
+
+const labelOf = (options, value, fallback) => options.find((o) => o.value === value)?.label || fallback;
+const number = (value) => Math.round(value || 0).toLocaleString('en-IN');
+
+const displayType = { fontStretch: '82%', letterSpacing: '-0.02em' };
+
+const SLOTS = ['breakfast', 'lunch', 'snacks', 'dinner'];
+
+// Finds today's meals in the saved plan. Returns null before the plan starts or after it ends.
+const getToday = (diet, user) => {
+  const days = (diet?.mealPlan?.weeks || []).flatMap((week) => week.days || []);
+  if (days.length === 0) return null;
+
+  const start = new Date(diet.startDate || diet.planStartDate || user?.planStartDate || Date.now());
+  start.setHours(0, 0, 0, 0);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const dayNumber = Math.round((now - start) / 86400000) + 1;
+  if (dayNumber < 1 || dayNumber > days.length) return null;
+
+  const plan = days[dayNumber - 1].meals || {};
+  const completed = new Set(diet.completedMeals || []);
+  const meals = SLOTS.filter((slot) => plan[slot]).map((slot) => ({ ...plan[slot], slot, label: slotLabels[slot] }));
+  return {
+    dayNumber,
+    totalDays: days.length,
+    meals,
+    eaten: new Set(SLOTS.filter((slot) => completed.has(`day${dayNumber}-${slot}`))),
+  };
 };
 
-const activityMap = {
-  sedentary: 'Sedentary',
-  light: 'Light (1-2x/wk)',
-  moderate: 'Moderate (3-5x/wk)',
-  active: 'Active (Daily)',
-  very_active: 'Very Active (Athlete)',
+const WeightLine = ({ points }) => {
+  const weights = points.map((p) => p.weight);
+  const min = Math.min(...weights);
+  const range = Math.max(...weights) - min || 1;
+  const coords = weights.map((w, i) => [6 + (i / (weights.length - 1)) * 288, 58 - ((w - min) / range) * 46]);
+  const [lastX, lastY] = coords[coords.length - 1];
+  return (
+    <svg viewBox="0 0 300 66" className="w-full mt-4" role="img" aria-label={`Weight this week, from ${weights[0]} to ${weights[weights.length - 1]} kg`}>
+      <polyline points={coords.map((c) => c.join(',')).join(' ')} fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={lastX} cy={lastY} r="5" fill="var(--color-accent)" />
+    </svg>
+  );
 };
 
 const Dashboard = () => {
@@ -49,6 +100,8 @@ const Dashboard = () => {
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState(null);
+
+  const [selectedSlot, setSelectedSlot] = useState('lunch');
 
   // Settings form state
   const [settingsForm, setSettingsForm] = useState({
@@ -63,9 +116,11 @@ const Dashboard = () => {
 
   // Inline weight editing state
   const [isEditingWeight, setIsEditingWeight] = useState(false);
-  const [weightInput, setWeightInput] = useState('');
+  const [weightInput, setWeightInput] = useState(null);
   const [savingWeight, setSavingWeight] = useState(false);
   const [weightError, setWeightError] = useState('');
+  // True while a number field shows its own error for text it can't accept
+  const [hasEntryError, setHasEntryError] = useState(false);
 
   const getWeightCaption = () => {
     const userId = user?._id || user?.id;
@@ -80,8 +135,9 @@ const Dashboard = () => {
   };
 
   const handleStartEditWeight = () => {
-    setWeightInput(user?.weight ? String(user.weight) : '');
+    setWeightInput(user?.weight ?? null);
     setWeightError('');
+    setHasEntryError(false);
     setIsEditingWeight(true);
   };
 
@@ -92,9 +148,10 @@ const Dashboard = () => {
 
   const handleSaveWeight = async (e) => {
     if (e) e.preventDefault();
-    const val = parseFloat(weightInput);
-    if (isNaN(val) || val < 20 || val > 300) {
-      setWeightError('Enter weight between 20 and 300 kg');
+    if (hasEntryError) return;
+    const val = Number(weightInput);
+    if (!val || val < 20 || val > 300) {
+      setWeightError('Enter a weight from 20 to 300 kg');
       return;
     }
 
@@ -188,6 +245,11 @@ const Dashboard = () => {
       return;
     }
 
+    if (selectedDuration === 'custom' && (hasEntryError || !(customDays >= 1 && customDays <= 90))) {
+      setSaveError('Enter the number of days, from 1 to 90.');
+      return;
+    }
+
     setSaving(true);
     setSaveSuccess(false);
     setSaveError(null);
@@ -248,6 +310,7 @@ const Dashboard = () => {
       }
 
       await fetchDashboardData();
+      setShowSettings(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 5000);
     } catch (error) {
@@ -261,619 +324,298 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-        <div className="space-y-2">
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-5 w-96" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-32" />
-          ))}
-        </div>
-        <div className="grid md:grid-cols-2 gap-8 lg:gap-10">
-          <Skeleton className="h-56" />
-          <Skeleton className="h-56" />
+      <PageContainer className="py-8 lg:py-10">
+        <Skeleton width={320} height={48} />
+        <div className="mt-8 grid xl:grid-cols-[1fr_20rem] gap-4">
+          <Skeleton height={440} />
+          <Skeleton height={440} index={1} />
         </div>
       </PageContainer>
     );
   }
 
-  const targetCal = stats?.diet?.metrics?.targetCalories || 0;
-  const bmiVal = stats?.diet?.metrics?.bmi?.value || 0;
-  const bmiCategory = stats?.diet?.metrics?.bmi?.category || 'Healthy';
+  const metrics = stats?.diet?.metrics;
+  const macros = stats?.diet?.macros;
+  const target = metrics?.targetCalories || 0;
+  const today = getToday(stats?.diet, user);
+  const selectedMeal = today?.meals.find((meal) => meal.slot === selectedSlot) || today?.meals[0];
+  const eatenCalories = (today?.meals || [])
+    .filter((meal) => today.eaten.has(meal.slot))
+    .reduce((sum, meal) => sum + (meal.calories || 0), 0);
+
+  const macroParts = [
+    { key: 'protein', label: 'Protein', grams: macros?.protein || 0, kcal: (macros?.protein || 0) * 4, className: 'bg-beetroot-600 text-white' },
+    { key: 'carbs', label: 'Carbs', grams: macros?.carbs || 0, kcal: (macros?.carbs || 0) * 4, className: 'bg-turmeric text-[#10241B]' },
+    { key: 'fats', label: 'Fat', grams: macros?.fats || 0, kcal: (macros?.fats || 0) * 9, className: 'bg-leaf-600 text-white' },
+  ];
+
+  const summary = stats?.progress?.summary;
+  const weightPoints = (stats?.progress?.chartData || []).filter((point) => point.weight);
+  const tips = stats?.diet?.tips || [];
+  const updateSettings = (changes) => setSettingsForm((prev) => ({ ...prev, ...changes }));
 
   return (
-    <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-      {/* ─── GREETING BANNER ───────────────────────────────────────────── */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 sm:pb-4"
-      >
+    <PageContainer className="py-8 lg:py-10">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="brand" size="sm">
-              Today's Overview
-            </Badge>
-            <span className="text-xs text-slate-400">
-              {new Date().toLocaleDateString('en-IN', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'short',
-              })}
-            </span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Welcome back, {user?.name || 'Friend'}! 👋
+          <h1 className="text-4xl lg:text-5xl font-extrabold leading-none" style={displayType}>
+            {user?.name ? `Hello, ${user.name.split(' ')[0]}` : 'Hello'}
           </h1>
-          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1">
-            Here is your daily nutrition and training trajectory.
+          <p className="mt-2 text-lg text-ink-soft">
+            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {today && `, day ${today.dayNumber} of ${today.totalDays}`}
           </p>
         </div>
+        <Button
+          label="Change my plan"
+          variant="secondary"
+          icon={<SlidersHorizontal size={16} />}
+          onClick={() => {
+            setSaveError(null);
+            setHasEntryError(false);
+            setShowSettings(true);
+          }}
+        />
+      </header>
 
-        <div className="flex items-center gap-3">
-          <Link to="/diet">
-            <Button variant="primary" size="md" rightIcon={Utensils}>
-              View Diet Plan
-            </Button>
-          </Link>
-          <Link to="/workout">
-            <Button variant="secondary" size="md" rightIcon={Dumbbell}>
-              Today's Workout
-            </Button>
-          </Link>
-        </div>
-      </motion.div>
+      {saveSuccess && (
+        <Banner className="mt-6" status="success" title="Plan updated" description="Your targets and meals have been worked out again." />
+      )}
 
-      {/* ─── TOP METRIC CARDS ──────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-        {/* Metric 1: Weight */}
-        <Card hoverEffect className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Current Weight
-              </span>
-              {!isEditingWeight && (
-                <button
-                  type="button"
-                  onClick={handleStartEditWeight}
-                  title="Edit current weight"
-                  aria-label="Edit current weight"
-                  className="p-1 rounded-md text-slate-400 hover:text-cyan-500 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
-              <Activity className="w-4 h-4" />
-            </div>
-          </div>
-
-          {isEditingWeight ? (
-            <form onSubmit={handleSaveWeight} className="space-y-2 py-0.5">
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.1"
-                  min="20"
-                  max="300"
-                  autoFocus
-                  value={weightInput}
-                  onChange={(e) => setWeightInput(e.target.value)}
-                  className="w-24 px-2 py-1 text-lg font-black rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+      <div className="mt-8 grid xl:grid-cols-[1fr_20rem] gap-4 items-start">
+        <div className="space-y-4 min-w-0">
+          {/* Today's plate */}
+          <section className="rounded-2xl bg-[#14593B] text-white p-5 sm:p-8">
+            {today && selectedMeal ? (
+              <div className="grid md:grid-cols-[minmax(0,20rem)_1fr] gap-8 items-center">
+                <Thali
+                  meals={today.meals}
+                  selected={selectedMeal.slot}
+                  onSelect={setSelectedSlot}
+                  eaten={today.eaten}
+                  className="w-full max-w-[20rem] mx-auto"
                 />
-                <span className="text-sm font-bold text-slate-500">kg</span>
-                <button
-                  type="submit"
-                  disabled={savingWeight}
-                  title="Save weight"
-                  aria-label="Save weight"
-                  className="p-1.5 rounded-lg bg-cyan-500 text-white hover:bg-cyan-600 transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancelEditWeight}
-                  disabled={savingWeight}
-                  title="Cancel"
-                  aria-label="Cancel"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="min-w-0">
+                  <h2 className="text-3xl font-extrabold leading-none" style={displayType}>
+                    Today's plate
+                  </h2>
+                  <p className="mt-2 text-lg text-white/85 tabular-nums">
+                    {number(eatenCalories)} of {number(target)} kcal eaten
+                  </p>
+                  <ul className="mt-5 border-t border-white/25">
+                    {today.meals.map((meal) => {
+                      const isEaten = today.eaten.has(meal.slot);
+                      const isSelected = meal.slot === selectedMeal.slot;
+                      return (
+                        <li key={meal.slot} className="border-b border-white/25">
+                          <button
+                            type="button"
+                            aria-expanded={isSelected}
+                            onClick={() => setSelectedSlot(meal.slot)}
+                            className="w-full py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-turmeric"
+                          >
+                            <span className="flex items-baseline justify-between gap-4">
+                              <span className={isSelected ? 'text-turmeric font-bold text-lg' : 'text-lg'}>
+                                {meal.label}
+                                {isEaten && <span className="text-white/85 font-normal"> (eaten)</span>}
+                              </span>
+                              <span className="tabular-nums shrink-0">{number(meal.calories)} kcal</span>
+                            </span>
+                            {isSelected && (
+                              <span className="block mt-0.5 text-white/85 leading-snug">
+                                {meal.name}. {number(meal.protein)} g protein.
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <Link
+                    to="/diet"
+                    className="inline-block mt-5 px-4 py-2 rounded-[0.625rem] bg-turmeric text-[#1D1600] font-bold hover:bg-[#FFD05A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    Mark meals as eaten
+                  </Link>
+                </div>
               </div>
-              {weightError && (
-                <p className="text-[10px] text-rose-500 font-medium">{weightError}</p>
-              )}
-            </form>
-          ) : (
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter value={user?.weight || 0} decimals={1} suffix=" kg" />
-            </div>
-          )}
-
-          <p className="text-[11px] text-slate-400 mt-1 font-medium">{getWeightCaption()}</p>
-        </Card>
-
-        {/* Metric 2: BMI */}
-        <Card hoverEffect className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Body Mass Index
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-              <Target className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            {bmiVal ? <AnimatedCounter value={bmiVal} decimals={1} /> : 'N/A'}
-          </div>
-          <div className="mt-1">
-            <Badge variant={bmiCategory.toLowerCase().includes('normal') || bmiCategory.toLowerCase().includes('healthy') ? 'accent' : 'warning'} size="sm">
-              {bmiCategory}
-            </Badge>
-          </div>
-        </Card>
-
-        {/* Metric 3: Target Calories */}
-        <Card hoverEffect className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Target Calories
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Flame className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            <AnimatedCounter value={targetCal} decimals={0} suffix=" kcal" />
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1 font-medium">Daily energy budget</p>
-        </Card>
-
-        {/* Metric 4: Goal */}
-        <Card hoverEffect className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Active Goal
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white truncate">
-            {goalMap[user?.goal] || 'Healthy Habit'}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1 font-medium truncate">
-            {activityMap[user?.activityLevel] || 'Active Routine'}
-          </p>
-        </Card>
-      </div>
-
-      {/* ─── CUSTOMIZE YOUR PLAN ACCORDION ─────────────────────────────── */}
-      <Card className="overflow-hidden border-cyan-500/30">
-        <button
-          type="button"
-          onClick={() => setShowSettings(!showSettings)}
-          className="w-full p-6 sm:p-8 text-left flex items-center justify-between gap-4 hover:bg-slate-50/50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20">
-              <Settings className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Customize Your Plan
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Adjust your goal, activity level, dietary preference, and duration presets
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {saveSuccess && (
-              <Badge variant="accent" size="sm" icon={Check}>
-                Saved & Generated!
-              </Badge>
+            ) : (
+              <div className="max-w-[32rem]">
+                <h2 className="text-3xl font-extrabold leading-none" style={displayType}>
+                  No meals planned for today
+                </h2>
+                <p className="mt-3 text-lg text-white/85 leading-snug">
+                  Open your diet plan to see the full schedule, or change your plan to make a new one.
+                </p>
+                <Link to="/diet" className="inline-block mt-5 px-4 py-2 rounded-[0.625rem] bg-turmeric text-[#1D1600] font-bold">
+                  Open diet plan
+                </Link>
+              </div>
             )}
-            <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white">
-              {showSettings ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </section>
+
+          {/* Daily target, split by where the calories come from */}
+          <section className="rounded-2xl bg-card border border-line p-5 sm:p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 className="text-2xl font-bold">Your daily target</h2>
+              <p className="text-3xl font-extrabold tabular-nums" style={displayType}>
+                {number(target)} kcal
+              </p>
             </div>
-          </div>
-        </button>
-
-        <AnimatePresence>
-          {showSettings && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="border-t border-slate-200/80 dark:border-white/10 p-6 sm:p-8 space-y-8"
-            >
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-                {/* Goal */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    🎯 Fitness Goal
-                  </label>
-                  <select
-                    value={settingsForm.goal}
-                    onChange={(e) => setSettingsForm((prev) => ({ ...prev, goal: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  >
-                    <option value="weight_loss">🔥 Weight Loss (Fat Loss)</option>
-                    <option value="weight_gain">💪 Weight Gain</option>
-                    <option value="muscle_gain">🏋️ Muscle Gain</option>
-                    <option value="maintenance">⚖️ Maintenance</option>
-                  </select>
-                </div>
-
-                {/* Activity Level */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    🏃 Activity Level
-                  </label>
-                  <select
-                    value={settingsForm.activityLevel}
-                    onChange={(e) => setSettingsForm((prev) => ({ ...prev, activityLevel: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  >
-                    <option value="sedentary">🪑 Sedentary (Desk Job)</option>
-                    <option value="light">🚶 Light (1-2x/week)</option>
-                    <option value="moderate">🏃 Moderate (3-5x/week)</option>
-                    <option value="active">💪 Active (Daily workout)</option>
-                    <option value="very_active">🔥 Very Active (Athlete)</option>
-                  </select>
-                </div>
-
-                {/* Dietary Preference */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    🥗 Diet Preference
-                  </label>
-                  <select
-                    value={settingsForm.dietaryPreference}
-                    onChange={(e) => setSettingsForm((prev) => ({ ...prev, dietaryPreference: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  >
-                    <option value="vegetarian">🥬 Pure Vegetarian</option>
-                    <option value="eggetarian">🍳 Eggetarian</option>
-                    <option value="non_vegetarian">🍗 Non-Vegetarian</option>
-                    <option value="jain">🙏 Jain (No Root Veg)</option>
-                    <option value="vegan">🌱 Vegan</option>
-                    <option value="diabetic_friendly">💊 Diabetic Friendly</option>
-                  </select>
-                </div>
-
-                {/* Plan Duration */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    📅 Plan Duration
-                  </label>
-                  <select
-                    value={selectedDuration}
-                    onChange={(e) => setSelectedDuration(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  >
-                    <option value="weeks-1">⚡ 1 Week (7 days)</option>
-                    <option value="weeks-2">🔥 2 Weeks (14 days)</option>
-                    <option value="weeks-4">💪 4 Weeks (28 days)</option>
-                    <option value="weeks-8">🏋️ 8 Weeks (56 days)</option>
-                    <option value="weeks-12">👑 12 Weeks (84 days)</option>
-                    <option value="days-30">📅 30 Days (1 Month)</option>
-                    <option value="custom">⚙️ Custom Duration</option>
-                  </select>
-                </div>
+            {macros && (
+              <div className="mt-5 flex rounded-xl overflow-hidden">
+                {macroParts.map((part) => (
+                  <div key={part.key} className={`${part.className} px-3 sm:px-4 py-3 min-w-[5.5rem]`} style={{ flexGrow: part.kcal, flexBasis: 0 }}>
+                    <p className="text-base leading-tight">{part.label}</p>
+                    <p className="text-2xl font-extrabold leading-tight tabular-nums">{number(part.grams)} g</p>
+                  </div>
+                ))}
               </div>
+            )}
+            <p className="mt-5 text-base text-ink-soft leading-snug max-w-[44rem]">
+              Your body uses about {number(metrics?.bmr)} kcal a day at rest and {number(metrics?.tdee)} kcal with your
+              activity. Your target is set from that for your goal: {labelOf(goalOptions, user?.goal, 'Stay healthy').toLowerCase()}.
+            </p>
+          </section>
 
-              {/* Custom Duration Input */}
-              {selectedDuration === 'custom' && (
-                <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Custom Duration (1–90 Days)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="90"
-                    placeholder="e.g. 45"
-                    value={customDays}
-                    onChange={(e) => setCustomDays(e.target.value)}
-                    className="w-full sm:w-64 px-3 py-2 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  />
-                </div>
-              )}
-
-              {/* Food Preferences & Allergies */}
-              <div className="grid sm:grid-cols-2 gap-6 lg:gap-8">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    🍛 Food Preferences (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. North Indian, Sattu, Paneer, Sprouted Moong"
-                    value={settingsForm.foodPreferences}
-                    onChange={(e) => setSettingsForm((prev) => ({ ...prev, foodPreferences: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                    ⚠️ Allergies / Restrictions (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Peanuts, Dairy, Gluten"
-                    value={settingsForm.allergies}
-                    onChange={(e) => setSettingsForm((prev) => ({ ...prev, allergies: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Action and Error */}
-              {saveError && (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
-                  {saveError}
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Saving will recalculate your energy metrics and regenerate your custom meal slots.
-                </p>
-                <Button
-                  onClick={handleSaveSettings}
-                  isLoading={saving}
-                  variant="primary"
-                  size="md"
-                  leftIcon={Save}
-                  className="w-full sm:w-auto"
-                >
-                  Save & Regenerate Plan
-                </Button>
-              </div>
-            </motion.div>
+          {tips.length > 0 && (
+            <section className="rounded-2xl bg-card border border-line p-5 sm:p-8">
+              <h2 className="text-2xl font-bold">Tips for your plan</h2>
+              <ul className="mt-4 grid md:grid-cols-2 gap-x-10">
+                {tips.map((tip) => (
+                  <li key={tip} className="py-3 border-t border-line text-base leading-snug">
+                    {tip}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </AnimatePresence>
-      </Card>
+        </div>
 
-      {/* ─── METABOLIC RATE & MACROS CARDS ─────────────────────────────── */}
-      <div className="grid md:grid-cols-2 gap-8 lg:gap-10">
-        {/* Metabolic Rate */}
-        <Card className="p-6 sm:p-8">
-          <CardHeader className="p-0 pb-4">
-            <CardTitle className="flex items-center gap-2">
-              <Flame className="w-5 h-5 text-amber-500" />
-              <span>Metabolic Energy Budget</span>
-            </CardTitle>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Scientifically calculated based on the Mifflin-St Jeor formula
+        <aside className="rounded-2xl bg-card border border-line divide-y divide-line">
+          <section className="p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">Weight</h2>
+              <IconButton label="Update weight" tooltip="Update weight" variant="ghost" size="sm" icon={<Pencil size={16} />} onClick={handleStartEditWeight} />
+            </div>
+            <p className="text-5xl font-extrabold leading-none mt-1 tabular-nums" style={displayType}>
+              {user?.weight || 0} kg
             </p>
-          </CardHeader>
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5">
-              <div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Basal Metabolic Rate (BMR)
-                </p>
-                <p className="text-xs text-slate-400">Calories burned at complete rest</p>
-              </div>
-              <span className="text-xl font-extrabold text-cyan-600 dark:text-cyan-400">
-                <AnimatedCounter value={stats?.diet?.metrics?.bmr || 0} suffix=" kcal" />
-              </span>
-            </div>
+            <p className="mt-2 text-base text-ink-soft">{getWeightCaption()}</p>
+            {weightPoints.length > 1 && <WeightLine points={weightPoints} />}
+          </section>
 
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5">
-              <div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Total Daily Energy (TDEE)
-                </p>
-                <p className="text-xs text-slate-400">Maintenance calories with your activity</p>
-              </div>
-              <span className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">
-                <AnimatedCounter value={stats?.diet?.metrics?.tdee || 0} suffix=" kcal" />
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        {/* Daily Macros Target */}
-        <Card className="p-6 sm:p-8">
-          <CardHeader className="p-0 pb-4">
-            <CardTitle className="flex items-center gap-2">
-              <Target className="w-5 h-5 text-cyan-500" />
-              <span>Daily Macronutrient Targets</span>
-            </CardTitle>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Optimized for {goalMap[user?.goal] || 'your body composition'}
+          <section className="p-5 sm:p-6">
+            <h2 className="text-lg font-bold">Body mass index</h2>
+            <p className="text-3xl font-extrabold leading-none mt-2 tabular-nums" style={displayType}>
+              {metrics?.bmi?.value || 'Not available'}
             </p>
-          </CardHeader>
-          <div className="grid grid-cols-3 gap-4 pt-3">
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center">
-              <p className="text-xs font-bold text-rose-600 dark:text-rose-400">Protein</p>
-              <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                <AnimatedCounter value={stats?.diet?.macros?.protein || 0} suffix="g" />
-              </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Muscle repair</p>
-            </div>
+            {metrics?.bmi?.category && <p className="mt-2 text-base text-ink-soft">{metrics.bmi.category}</p>}
+          </section>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
-              <p className="text-xs font-bold text-amber-600 dark:text-amber-400">Carbs</p>
-              <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                <AnimatedCounter value={stats?.diet?.macros?.carbs || 0} suffix="g" />
-              </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Daily fuel</p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-center">
-              <p className="text-xs font-bold text-cyan-600 dark:text-cyan-400">Healthy Fats</p>
-              <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                <AnimatedCounter value={stats?.diet?.macros?.fats || 0} suffix="g" />
-              </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Hormone balance</p>
-            </div>
-          </div>
-        </Card>
+          {summary && (
+            <section className="p-5 sm:p-6">
+              <h2 className="text-lg font-bold">This week</h2>
+              <dl className="mt-3 space-y-2 text-base">
+                {[
+                  ['Days logged', summary.totalDays || 0],
+                  ['Calories a day, average', number(summary.averageCaloriesConsumed)],
+                  ['Workouts', summary.totalWorkouts || 0],
+                  ['Weight change', `${summary.weightChange > 0 ? '+' : ''}${summary.weightChange || 0} kg`],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4">
+                    <dt className="text-ink-soft">{label}</dt>
+                    <dd className="font-bold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link to="/progress" className="inline-block mt-4 font-bold text-accent underline underline-offset-4">
+                See all progress
+              </Link>
+            </section>
+          )}
+        </aside>
       </div>
 
-      {/* ─── WEEKLY PROGRESS STATS SUMMARY ─────────────────────────────── */}
-      {stats?.progress?.summary && (
-        <Card className="p-6 sm:p-8">
-          <CardHeader className="p-0 pb-4">
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-emerald-500" />
-              <span>Weekly Progress Summary</span>
-            </CardTitle>
-          </CardHeader>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 pt-3">
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5 text-center">
-              <Calendar className="w-5 h-5 text-cyan-500 mx-auto mb-2" />
-              <div className="text-2xl font-black text-slate-900 dark:text-white">
-                <AnimatedCounter value={stats.progress.summary.totalDays || 0} />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Days Tracked</p>
+      <Dialog isOpen={isEditingWeight} onOpenChange={handleCancelEditWeight} purpose="form" width={400}>
+        <DialogHeader title="Update weight" subtitle="Your calorie target updates with it." onOpenChange={handleCancelEditWeight} />
+        {isEditingWeight && (
+          <form onSubmit={handleSaveWeight} noValidate className="pt-4 space-y-5">
+            <NumberInput
+              label="Weight in kg"
+              width="100%"
+              step={0.1}
+              value={weightInput}
+              onChange={setWeightInput}
+              onEntryErrorChange={(error) => setHasEntryError(Boolean(error))}
+              status={weightError ? { type: 'error', message: weightError } : undefined}
+            />
+            <div className="flex justify-end gap-3">
+              <Button label="Cancel" variant="ghost" onClick={handleCancelEditWeight} />
+              <Button label="Save weight" type="submit" variant="primary" isLoading={savingWeight} />
             </div>
+          </form>
+        )}
+      </Dialog>
 
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5 text-center">
-              <Flame className="w-5 h-5 text-amber-500 mx-auto mb-2" />
-              <div className="text-2xl font-black text-slate-900 dark:text-white">
-                <AnimatedCounter value={stats.progress.summary.averageCaloriesConsumed || 0} />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Avg Calories / Day</p>
-            </div>
-
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5 text-center">
-              <Dumbbell className="w-5 h-5 text-emerald-500 mx-auto mb-2" />
-              <div className="text-2xl font-black text-slate-900 dark:text-white">
-                <AnimatedCounter value={stats.progress.summary.totalWorkouts || 0} />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Workouts</p>
-            </div>
-
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-white/5 text-center">
-              <Activity className="w-5 h-5 text-indigo-500 mx-auto mb-2" />
-              <div className="text-2xl font-black text-slate-900 dark:text-white">
-                {stats.progress.summary.weightChange > 0 ? '+' : ''}
-                <AnimatedCounter value={stats.progress.summary.weightChange || 0} decimals={1} suffix=" kg" />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Weight Shift</p>
-            </div>
+      <Dialog isOpen={showSettings} onOpenChange={setShowSettings} purpose="form" width={640}>
+        <DialogHeader
+          title="Change my plan"
+          subtitle="Saving works out your targets again and replaces your current meals."
+          onOpenChange={setShowSettings}
+        />
+        <div className="pt-4 space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Selector label="Goal" width="100%" options={goalOptions} value={settingsForm.goal} onChange={(goal) => updateSettings({ goal })} />
+            <Selector
+              label="Activity"
+              width="100%"
+              options={activityOptions}
+              value={settingsForm.activityLevel}
+              onChange={(activityLevel) => updateSettings({ activityLevel })}
+            />
+            <Selector
+              label="Diet"
+              width="100%"
+              options={dietOptions}
+              value={settingsForm.dietaryPreference}
+              onChange={(dietaryPreference) => updateSettings({ dietaryPreference })}
+            />
+            <Selector label="Plan length" width="100%" options={durationOptions} value={selectedDuration} onChange={setSelectedDuration} />
           </div>
-        </Card>
-      )}
-
-      {/* ─── QUICK ACTIONS GRID ────────────────────────────────────────── */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-        <Link to="/diet">
-          <Card hoverEffect glow="cyan" className="p-6 sm:p-7 h-full flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 to-teal-500 text-white flex items-center justify-center mb-4 shadow-md shadow-cyan-500/20">
-                <Utensils className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-                Indian Diet Plan
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                View weekly meal slots and mark today's meals complete
-              </p>
-            </div>
-            <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 mt-4 flex items-center gap-1">
-              Open Diet Plan <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Card>
-        </Link>
-
-        <Link to="/workout">
-          <Card hoverEffect glow="accent" className="p-6 sm:p-7 h-full flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center mb-4 shadow-md shadow-emerald-500/20">
-                <Dumbbell className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-                Workout Routines
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Targeted 7-day routine tailored to your fitness level
-              </p>
-            </div>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-4 flex items-center gap-1">
-              Start Workout <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Card>
-        </Link>
-
-        <Link to="/todos">
-          <Card hoverEffect glow="purple" className="p-6 sm:p-7 h-full flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center mb-4 shadow-md shadow-indigo-500/20">
-                <CheckSquare className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-                Daily Habits & Tasks
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Check off hydration, workout sets, and vitamin routines
-              </p>
-            </div>
-            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-4 flex items-center gap-1">
-              View Tasks <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Card>
-        </Link>
-
-        <Link to="/chatbot">
-          <Card hoverEffect glow="cyan" className="p-6 sm:p-7 h-full flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center mb-4 shadow-md shadow-cyan-500/20">
-                <Bot className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-                NutriBot Assistant
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Instant nutrition guidance and Indian diet coaching
-              </p>
-            </div>
-            <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 mt-4 flex items-center gap-1">
-              Ask AI <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Card>
-        </Link>
-      </div>
-
-      {/* ─── TIPS SECTION ──────────────────────────────────────────────── */}
-      {stats?.diet?.tips && stats.diet.tips.length > 0 && (
-        <Card className="p-6 sm:p-8 border-amber-500/30">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Lightbulb className="w-5 h-5" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              Personalized Recommendations
-            </h3>
+          {selectedDuration === 'custom' && (
+            <NumberInput
+              label="Number of days"
+              description="From 1 to 90"
+              width="100%"
+              value={customDays === '' ? null : Number(customDays)}
+              onChange={(value) => setCustomDays(value ?? '')}
+              onEntryErrorChange={(error) => setHasEntryError(Boolean(error))}
+            />
+          )}
+          <TextInput
+            label="Foods you like"
+            isOptional
+            width="100%"
+            placeholder="e.g. paneer, sattu, sprouted moong"
+            value={settingsForm.foodPreferences}
+            onChange={(foodPreferences) => updateSettings({ foodPreferences })}
+          />
+          <TextInput
+            label="Allergies and foods to avoid"
+            isOptional
+            width="100%"
+            placeholder="e.g. peanuts, dairy, gluten"
+            value={settingsForm.allergies}
+            onChange={(allergies) => updateSettings({ allergies })}
+          />
+          {saveError && <Banner status="error" title="Your plan was not updated" description={saveError} />}
+          <div className="flex justify-end gap-3 pt-2">
+            <Button label="Cancel" variant="ghost" onClick={() => setShowSettings(false)} />
+            <Button label="Save and remake plan" variant="primary" isLoading={saving} onClick={handleSaveSettings} />
           </div>
-          <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
-            {stats.diet.tips.map((tip, index) => (
-              <div
-                key={index}
-                className="p-3.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200/60 dark:border-white/5 flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300"
-              >
-                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
-                <span>{tip}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+        </div>
+      </Dialog>
     </PageContainer>
   );
 };
