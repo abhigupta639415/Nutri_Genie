@@ -372,25 +372,25 @@ const Progress = () => {
             <div className="h-80 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={progressData.chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#73897D" opacity={0.3} />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(d) =>
                       new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
                     }
-                    stroke="#94a3b8"
+                    stroke="#73897D"
                     tick={{ fontSize: 11 }}
                   />
-                  <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
+                  <YAxis stroke="#73897D" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
                   <Tooltip content={<CustomChartTooltip />} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Line
                     type="monotone"
                     dataKey="weight"
                     name="Weight (kg)"
-                    stroke="#06b6d4"
+                    stroke="#2B8355"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: '#06b6d4' }}
+                    dot={{ r: 4, fill: '#2B8355' }}
                     activeDot={{ r: 7 }}
                     isAnimationActive={true}
                   />
@@ -419,29 +419,29 @@ const Progress = () => {
             <div className="h-80 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={progressData.chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#73897D" opacity={0.3} />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(d) =>
                       new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
                     }
-                    stroke="#94a3b8"
+                    stroke="#73897D"
                     tick={{ fontSize: 11 }}
                   />
-                  <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                  <YAxis stroke="#73897D" tick={{ fontSize: 11 }} />
                   <Tooltip content={<CustomChartTooltip />} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar
                     dataKey="caloriesConsumed"
                     name="Calories Consumed"
-                    fill="#f59e0b"
+                    fill="#F5BE2E"
                     radius={[6, 6, 0, 0]}
                     isAnimationActive={true}
                   />
                   <Bar
                     dataKey="caloriesBurned"
                     name="Calories Burned"
-                    fill="#10b981"
+                    fill="#2B8355"
                     radius={[6, 6, 0, 0]}
                     isAnimationActive={true}
                   />
@@ -460,22 +460,22 @@ const Progress = () => {
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={progressData.chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#73897D" opacity={0.3} />
                     <XAxis
                       dataKey="date"
                       tickFormatter={(d) =>
                         new Date(d).toLocaleDateString('en-IN', { day: '2-digit' })
                       }
-                      stroke="#94a3b8"
+                      stroke="#73897D"
                       tick={{ fontSize: 10 }}
                     />
-                    <YAxis stroke="#94a3b8" tick={{ fontSize: 10 }} />
+                    <YAxis stroke="#73897D" tick={{ fontSize: 10 }} />
                     <Tooltip content={<CustomChartTooltip />} />
                     <Line
                       type="monotone"
                       dataKey="waterIntake"
                       name="Water (L)"
-                      stroke="#06b6d4"
+                      stroke="#2B8355"
                       strokeWidth={2.5}
                       dot={{ r: 3 }}
                       isAnimationActive={true}
@@ -493,22 +493,22 @@ const Progress = () => {
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={progressData.chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#73897D" opacity={0.3} />
                     <XAxis
                       dataKey="date"
                       tickFormatter={(d) =>
                         new Date(d).toLocaleDateString('en-IN', { day: '2-digit' })
                       }
-                      stroke="#94a3b8"
+                      stroke="#73897D"
                       tick={{ fontSize: 10 }}
                     />
-                    <YAxis stroke="#94a3b8" tick={{ fontSize: 10 }} />
+                    <YAxis stroke="#73897D" tick={{ fontSize: 10 }} />
                     <Tooltip content={<CustomChartTooltip />} />
                     <Line
                       type="monotone"
                       dataKey="sleepHours"
                       name="Sleep (hrs)"
-                      stroke="#818cf8"
+                      stroke="#C23A70"
                       strokeWidth={2.5}
                       dot={{ r: 3 }}
                       isAnimationActive={true}

@@ -5,6 +5,7 @@
   "dependencies": {
     "@astryxdesign/core": "^0.7.35",
     "@astryxdesign/theme-neutral": "^0.7.35",
+    "@fontsource-variable/anek-latin": "^6.0.0",
     "@stylexjs/stylex": "^0.19.2",
     "axios": "^1.6.2",
     "caniuse-lite": "1.0.30001810",

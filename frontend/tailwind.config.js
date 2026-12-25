@@ -1,3 +1,7 @@
+const leaf = { 50: '#EAF4EE', 100: '#D3E8DB', 200: '#A9D2B9', 300: '#7DBB95', 400: '#4FA072', 500: '#2B8355', 600: '#1C6B43', 700: '#14593B', 800: '#0F452E', 900: '#0A3120', 950: '#062015' };
+const beetroot = { 50: '#FCEEF4', 100: '#F9DCE7', 200: '#F2B5CD', 300: '#EE8FB3', 400: '#E0608F', 500: '#C23A70', 600: '#A81E57', 700: '#8A1747', 800: '#6C1238', 900: '#4E0D29', 950: '#32081A' };
+const steel = { 50: '#E9EEEC', 100: '#DFE7E3', 200: '#CBD6D0', 300: '#AFC0B7', 400: '#73897D', 500: '#5D7468', 600: '#465B50', 700: '#33463C', 800: '#1B3328', 900: '#10241B', 950: '#0A1912' };
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
@@ -7,63 +11,28 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: '#ecfeff',
-          100: '#cffafe',
-          200: '#a5f3fc',
-          300: '#67e8f9',
-          400: '#22d3ee',
-          500: '#06b6d4',
-          600: '#0891b2',
-          700: '#0e7490',
-          800: '#155e75',
-          900: '#164e63',
-          950: '#083344',
-        },
-        accent: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          200: '#a7f3d0',
-          300: '#6ee7b7',
-          400: '#34d399',
-          500: '#10b981',
-          600: '#059669',
-          700: '#047857',
-          800: '#065f46',
-          900: '#064e3b',
-        },
-        primary: {
-          50: '#f0fdf4',
-          100: '#dcfce7',
-          200: '#bbf7d0',
-          300: '#86efac',
-          400: '#4ade80',
-          500: '#22c55e',
-          600: '#16a34a',
-          700: '#15803d',
-          800: '#166534',
-          900: '#14532d',
-        },
-        surface: {
-          dark: '#0B0F19',
-          'dark-card': '#161B2E',
-          'dark-card-soft': '#1B2138',
-          'dark-border': 'rgba(255, 255, 255, 0.08)',
-          light: '#f8fafc',
-          'light-card': 'rgba(255, 255, 255, 0.85)',
-          'light-border': 'rgba(226, 232, 240, 0.8)',
-        },
-        violet: {
-          400: '#948bf3',
-          500: '#7C6FF0',
-          600: '#6758ea',
-          700: '#5342d8',
-        },
-        nutrition: {
-          400: '#34D399',
-          500: '#10B981',
-          600: '#059669',
-        },
+        // Astryx theme tokens (src/theme/nutrigenieTheme.mjs); these follow light and dark mode.
+        ink: 'var(--color-text-primary)',
+        'ink-soft': 'var(--color-text-secondary)',
+        line: 'var(--color-border)',
+        accent: { DEFAULT: 'var(--color-accent)', on: 'var(--color-on-accent)', ...leaf },
+        page: 'var(--color-background-body)',
+        card: 'var(--color-background-card)',
+        muted: 'var(--color-background-muted)',
+        turmeric: '#F5BE2E',
+        beetroot,
+        leaf,
+        // Tailwind's own names, recolored so the pages not yet rebuilt match the theme.
+        brand: leaf,
+        primary: leaf,
+        cyan: leaf,
+        teal: leaf,
+        emerald: leaf,
+        indigo: beetroot,
+        purple: beetroot,
+        slate: steel,
+        violet: beetroot,
+        nutrition: leaf,
       },
       fontSize: {
         'display': ['3.5rem', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '800' }],
@@ -85,9 +54,9 @@ module.exports = {
         '4xl': '2rem',
       },
       boxShadow: {
-        'glow-brand': '0 0 25px -5px rgba(6, 182, 212, 0.3)',
-        'glow-accent': '0 0 25px -5px rgba(16, 185, 129, 0.3)',
-        'glow-purple': '0 0 25px -5px rgba(147, 51, 234, 0.3)',
+        'glow-brand': '0 0 25px -5px rgba(20, 89, 59, 0.3)',
+        'glow-accent': '0 0 25px -5px rgba(20, 89, 59, 0.3)',
+        'glow-purple': '0 0 25px -5px rgba(168, 30, 87, 0.3)',
         'glass-dark': '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
         'glass-light': '0 8px 30px 0 rgba(0, 0, 0, 0.06)',
       },
