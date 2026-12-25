@@ -582,11 +582,7 @@ const testEmail = async (req, res) => {
       });
     }
 
-    const subject = 'NutriGenie Brevo Test Email';
-    const text = `This is a diagnostic test email from NutriGenie sent at ${new Date().toISOString()}.`;
-    const html = `<p>This is a diagnostic test email from <strong>NutriGenie</strong>.</p><p>Sent at: ${new Date().toISOString()}</p>`;
-
-    const result = await emailService.sendEmail(targetEmail, subject, text, html);
+    const result = await emailService.sendTestEmail(targetEmail);
     return res.status(result.success ? 200 : 500).json({
       to: targetEmail,
       ...result
