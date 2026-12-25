@@ -1,12 +1,37 @@
-@tailwind base;
+/* Lowest to highest priority. Unlayered CSS (Tailwind utilities, the rules below) beats all of these. */
+@layer reset, tailwind-base, astryx-base, astryx-theme;
+
+/* Tailwind's reset sits in a layer so it can't strip padding and colors from Astryx components. */
+@layer tailwind-base {
+  @tailwind base;
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* Undo the Astryx theme's styling of plain tags, so existing pages keep their look. */
+  :where(h1, h2, h3, h4, h5, h6, p) {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+
+  :where(small, code, pre) {
+    line-height: inherit;
+  }
+
+  :where(small) {
+    font-weight: inherit;
+    color: inherit;
+  }
+}
+
 @tailwind components;
 @tailwind utilities;
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
 
 html, body {
   background-color: #f8fafc;
@@ -16,6 +41,15 @@ html, body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* The Astryx theme sets its own font and 14px base size; keep the app's own typography. */
+.app-root {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 html.dark, html.dark body {
