@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
+import { settle, slide } from './motion/tokens';
 
 // A steel thali seen from above. Each katori (bowl) holds one meal and is a button.
 // A meal in `eaten` is drawn as an empty bowl.
+//
+// It arrives the way a thali is served: the plate comes in, then the bowls are set down one by one.
+// Changing a dish refills its bowl, and eating it empties the bowl.
+// Leave out `onSelect` to use it as a picture.
 
 const BOWLS = {
   breakfast: { x: 126, y: 122, r: 64 },
@@ -125,68 +131,144 @@ const Garnish = ({ kind, r }) => {
   }
 };
 
-const Thali = ({ meals, selected, onSelect, eaten, className = '' }) => (
-  <div className={`relative aspect-square ${className}`}>
-    <svg viewBox="0 0 400 400" className="w-full h-full" aria-hidden="true">
-      <defs>
-        <linearGradient id="thali-rim" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.45" stopColor="#B9C4C0" />
-          <stop offset="0.6" stopColor="#E6ECEA" />
-          <stop offset="1" stopColor="#8E9B96" />
-        </linearGradient>
-        <linearGradient id="thali-plate" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#D3DBD8" />
-          <stop offset="0.5" stopColor="#F2F5F4" />
-          <stop offset="1" stopColor="#C2CCC8" />
-        </linearGradient>
-      </defs>
-      <circle cx="200" cy="204" r="194" fill="#10241B" opacity="0.18" />
-      <circle cx="200" cy="198" r="194" fill="url(#thali-rim)" />
-      <circle cx="200" cy="198" r="180" fill="url(#thali-plate)" stroke="#9FACA7" />
+const SERVING_ORDER = ['breakfast', 'lunch', 'dinner', 'snacks'];
+const PLATE_TIME = 0.3;
+const BOWL_GAP = 0.11;
 
-      {meals.map(({ slot, name }) => {
-        const { x, y, r } = BOWLS[slot];
-        const kind = dishKind(name);
-        const isEaten = eaten?.has(slot);
-        return (
-          <g key={slot} transform={`translate(${x} ${y})`}>
-            <circle cy="4" r={r + 1} fill="#10241B" opacity="0.2" />
-            <circle r={r} fill="url(#thali-rim)" stroke="#84918C" />
-            {isEaten ? (
-              <circle r={r - 7} fill="url(#thali-plate)" stroke="#9FACA7" />
-            ) : (
-              <>
+const Bowl = ({ slot, name, isEaten, isLifted, isServed, rim, plate }) => {
+  const { x, y, r } = BOWLS[slot];
+  const kind = dishKind(name);
+  const delay = PLATE_TIME + SERVING_ORDER.indexOf(slot) * BOWL_GAP;
+
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <motion.circle
+        cy="4"
+        r={r + 1}
+        fill="#10241B"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: isServed ? 0.2 : 0 }}
+        transition={{ delay: isServed ? delay + 0.08 : 0, duration: 0.2 }}
+      />
+      <motion.g
+        initial={{ opacity: 0, scale: 1.3, y: -22 }}
+        animate={isServed ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 1.3, y: -22 }}
+        transition={{ ...settle, delay, opacity: { duration: 0.12, delay } }}
+      >
+        <motion.g animate={{ scale: isLifted ? 1.05 : 1 }} transition={settle}>
+          <circle r={r} fill={`url(#${rim})`} stroke="#84918C" />
+          <circle r={r - 7} fill={`url(#${plate})`} stroke="#9FACA7" />
+          <AnimatePresence initial={false}>
+            {!isEaten && (
+              <motion.g
+                key={name}
+                initial={{ scale: 0, opacity: 1 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: isEaten ? 0 : 1, opacity: 0, transition: { duration: 0.3, delay: isEaten ? 0 : 0.2 } }}
+                transition={{ type: 'spring', stiffness: 260, damping: 24, delay: SERVING_ORDER.indexOf(slot) * 0.05 }}
+              >
                 <circle r={r - 7} fill={LOOKS[kind].base} stroke={LOOKS[kind].edge} strokeWidth="3" />
                 <Garnish kind={kind} r={r - 9} />
-              </>
+              </motion.g>
             )}
-            {selected === slot && <circle r={r + 5} fill="none" stroke="#10241B" strokeWidth="4" />}
-          </g>
-        );
-      })}
-    </svg>
+          </AnimatePresence>
+        </motion.g>
+      </motion.g>
+    </g>
+  );
+};
 
-    {meals.map(({ slot, label, name, calories }) => {
-      const { x, y, r } = BOWLS[slot];
-      return (
-        <button
-          key={slot}
-          type="button"
-          aria-pressed={selected === slot}
-          aria-label={`${label}: ${name}, ${calories} kcal${eaten?.has(slot) ? ', eaten' : ''}`}
-          onClick={() => onSelect(slot)}
-          className="absolute rounded-full focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#10241B]"
-          style={{
-            left: `${((x - r) / 400) * 100}%`,
-            top: `${((y - r) / 400) * 100}%`,
-            width: `${((2 * r) / 400) * 100}%`,
-            height: `${((2 * r) / 400) * 100}%`,
-          }}
-        />
-      );
-    })}
-  </div>
-);
+const Thali = ({ meals, selected, onSelect, eaten, serveInView = false, className = '' }) => {
+  const id = useId();
+  const rim = `${id}-rim`;
+  const plate = `${id}-plate`;
+  const ref = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const [lifted, setLifted] = useState(null);
+  const isInView = useInView(ref, { once: true, amount: 0.4 });
+  const isServed = serveInView ? isInView : true;
+  const ring = selected && BOWLS[selected];
+
+  return (
+    <div ref={ref} className={`relative aspect-square ${className}`}>
+      <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible" aria-hidden="true">
+        <defs>
+          <linearGradient id={rim} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFFFFF" />
+            <stop offset="0.45" stopColor="#B9C4C0" />
+            <stop offset="0.6" stopColor="#E6ECEA" />
+            <stop offset="1" stopColor="#8E9B96" />
+          </linearGradient>
+          <linearGradient id={plate} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#D3DBD8" />
+            <stop offset="0.5" stopColor="#F2F5F4" />
+            <stop offset="1" stopColor="#C2CCC8" />
+          </linearGradient>
+        </defs>
+
+        <motion.g
+          initial={{ opacity: 0, scale: 0.86, rotate: -24 }}
+          animate={isServed ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 0, scale: 0.86, rotate: -24 }}
+          transition={{ type: 'spring', stiffness: 170, damping: 22, opacity: { duration: 0.2 } }}
+        >
+          <circle cx="200" cy="204" r="194" fill="#10241B" opacity="0.18" />
+          <circle cx="200" cy="198" r="194" fill={`url(#${rim})`} />
+          <circle cx="200" cy="198" r="180" fill={`url(#${plate})`} stroke="#9FACA7" />
+        </motion.g>
+
+        {meals.map(({ slot, name }) => (
+          <Bowl
+            key={slot}
+            slot={slot}
+            name={name}
+            isEaten={Boolean(eaten?.has(slot))}
+            isLifted={lifted === slot}
+            isServed={isServed}
+            rim={rim}
+            plate={plate}
+          />
+        ))}
+
+        {ring && (
+          <motion.circle
+            fill="none"
+            stroke="#10241B"
+            strokeWidth="4"
+            initial={{ cx: ring.x, cy: ring.y, r: ring.r + 5, pathLength: 0, opacity: 0 }}
+            animate={{ cx: ring.x, cy: ring.y, r: ring.r + 5, pathLength: isServed ? 1 : 0, opacity: isServed ? 1 : 0 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { ...slide, pathLength: { duration: 0.5, delay: 0.9 }, opacity: { duration: 0.01, delay: 0.9 } }
+            }
+          />
+        )}
+      </svg>
+
+      {onSelect &&
+        meals.map(({ slot, label, name, calories }) => {
+          const { x, y, r } = BOWLS[slot];
+          return (
+            <button
+              key={slot}
+              type="button"
+              aria-pressed={selected === slot}
+              aria-label={`${label}: ${name}, ${calories} kcal${eaten?.has(slot) ? ', eaten' : ''}`}
+              onClick={() => onSelect(slot)}
+              onPointerEnter={() => setLifted(slot)}
+              onPointerLeave={() => setLifted(null)}
+              className="absolute rounded-full focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#10241B]"
+              style={{
+                left: `${((x - r) / 400) * 100}%`,
+                top: `${((y - r) / 400) * 100}%`,
+                width: `${((2 * r) / 400) * 100}%`,
+                height: `${((2 * r) / 400) * 100}%`,
+              }}
+            />
+          );
+        })}
+    </div>
+  );
+};
 
 export default Thali;

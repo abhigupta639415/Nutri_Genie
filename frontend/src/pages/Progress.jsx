@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { useReducedMotion } from 'framer-motion';
 import {
   LineChart,
   Line,
@@ -12,20 +13,13 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import {
-  Calendar,
-  TrendingUp,
-  Activity,
-  Flame,
-  Droplet,
-  Moon,
-  Plus,
-  Save,
-  Edit3,
-} from 'lucide-react';
+import { Activity, Plus, Save, Edit3 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Button, Card, CardHeader, CardTitle, Badge, Modal, EmptyState, AnimatedCounter, Skeleton } from '../components/ui';
+import { Button, Card, Modal, EmptyState, AnimatedCounter, Skeleton } from '../components/ui';
+import { PillTabs, ProgressBar, displayType } from '../components/motion';
 import { PageContainer } from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
+import StatStrip from '../components/StatStrip';
 
 // Custom Recharts Tooltip matching design system
 const CustomChartTooltip = ({ active, payload, label }) => {
@@ -62,6 +56,13 @@ const Progress = () => {
   const { user, updateProfile } = useAuth();
   const [progressData, setProgressData] = useState(null);
   const [dietStats, setDietStats] = useState(null);
+  const reduceMotion = useReducedMotion();
+  const draw = (delay) => ({
+    isAnimationActive: !reduceMotion,
+    animationBegin: delay,
+    animationDuration: 900,
+    animationEasing: 'ease-out',
+  });
   const [period, setPeriod] = useState('week');
   const [loading, setLoading] = useState(true);
   const [showLogForm, setShowLogForm] = useState(false);
@@ -181,7 +182,7 @@ const Progress = () => {
 
   if (loading && !progressData) {
     return (
-      <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
+      <PageContainer className="py-8 lg:py-10 space-y-8">
         <div className="space-y-3">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-5 w-96" />
@@ -199,175 +200,80 @@ const Progress = () => {
   const hasChartData = progressData?.chartData && progressData.chartData.length > 0;
 
   return (
-    <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-      {/* ─── HEADER ────────────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="brand" size="sm">
-              Health Analytics
-            </Badge>
-            <span className="text-xs text-slate-400">• Real-Time Bio-Metrics</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Progress Tracker 📊
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Evaluate your calorie deficit, weight trajectory, and lifestyle consistency.
-          </p>
-        </div>
+    <PageContainer className="py-8 lg:py-10 space-y-8">
+      <PageHeader
+        title="Your progress"
+        actions={
+          <>
+            <PillTabs
+              label="Choose a period"
+              value={period}
+              onChange={setPeriod}
+              options={[
+                { value: 'week', label: 'Past 7 days' },
+                { value: 'month', label: 'Past 30 days' },
+              ]}
+            />
+            <Button variant="accent" size="md" onClick={() => setShowLogForm(true)} leftIcon={todayEntry ? Edit3 : Plus}>
+              {todayEntry ? "Edit today's entry" : 'Log today'}
+            </Button>
+          </>
+        }
+      >
+        Your weight, food, water and sleep over time.
+      </PageHeader>
 
-        <div className="flex items-center gap-3">
-          {/* Period Toggle */}
-          <div className="glass-panel p-1 rounded-2xl flex items-center border border-slate-200/80 dark:border-white/10">
-            {['week', 'month'].map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  period === p
-                    ? 'bg-cyan-500 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {p === 'week' ? 'Past 7 Days' : 'Past 30 Days'}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            variant="accent"
-            size="md"
-            onClick={() => setShowLogForm(true)}
-            leftIcon={todayEntry ? Edit3 : Plus}
-          >
-            {todayEntry ? "Edit Today's Entry" : "Log Today"}
-          </Button>
-        </div>
-      </div>
-
-      {/* ─── DIET PROGRESS BANNER ───────────────────────────────────────── */}
       {dietStats && dietStats.totalMeals > 0 && (
-        <Card className="p-6 sm:p-8 border-cyan-500/30">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/25">
-                <Activity className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Diet Plan Adherence
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {dietStats.completedMealsCount} of {dietStats.totalMeals} meals logged (
-                  {dietStats.completedDays} full days completed)
-                </p>
-              </div>
-            </div>
-
-            <div className="w-full md:w-80 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-500 dark:text-slate-400">Adherence</span>
-                <span className="text-cyan-600 dark:text-cyan-400">
-                  {dietStats.overallProgress}%
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-cyan-500 to-indigo-600 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${dietStats.overallProgress}%` }}
-                />
-              </div>
-            </div>
+        <section className="rounded-2xl bg-[#14593B] text-white p-5 sm:p-8 grid md:grid-cols-[auto_1fr] gap-x-10 gap-y-4 items-center">
+          <p className="text-5xl font-extrabold leading-none" style={displayType}>
+            <AnimatedCounter value={dietStats.overallProgress || 0} suffix="%" />
+          </p>
+          <div>
+            <h2 className="text-xl font-bold">of your meal plan eaten</h2>
+            <p className="text-base text-white/85">
+              {dietStats.completedMealsCount} of {dietStats.totalMeals} meals, {dietStats.completedDays} full{' '}
+              {dietStats.completedDays === 1 ? 'day' : 'days'}
+            </p>
+            <ProgressBar
+              value={dietStats.overallProgress}
+              label="Meal plan eaten"
+              className="mt-3 h-2.5"
+              trackClassName="bg-white/20"
+              barClassName="bg-turmeric"
+            />
           </div>
-        </Card>
+        </section>
       )}
 
-      {/* ─── SUMMARY METRICS CARDS ─────────────────────────────────────── */}
       {progressData?.summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
-          <Card className="p-5 sm:p-6 text-center">
-            <Calendar className="w-5 h-5 text-cyan-500 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter value={progressData.summary.totalDays || 0} />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Days Tracked</p>
-          </Card>
-
-          <Card className="p-5 sm:p-6 text-center">
-            <Flame className="w-5 h-5 text-amber-500 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter value={progressData.summary.averageCaloriesConsumed || 0} />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Avg Cal / Day</p>
-          </Card>
-
-          <Card className="p-5 sm:p-6 text-center">
-            <Activity className="w-5 h-5 text-emerald-500 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter value={progressData.summary.averageCaloriesBurned || 0} />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Avg Burned</p>
-          </Card>
-
-          <Card className="p-5 sm:p-6 text-center">
-            <TrendingUp className="w-5 h-5 text-indigo-500 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              {progressData.summary.weightChange > 0 ? '+' : ''}
-              <AnimatedCounter
-                value={progressData.summary.weightChange || 0}
-                decimals={1}
-                suffix="kg"
-              />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Weight Shift</p>
-          </Card>
-
-          <Card className="p-5 sm:p-6 text-center">
-            <Droplet className="w-5 h-5 text-cyan-400 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter
-                value={progressData.summary.averageWaterIntake || 0}
-                decimals={1}
-                suffix="L"
-              />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Avg Water</p>
-          </Card>
-
-          <Card className="p-5 sm:p-6 text-center">
-            <Moon className="w-5 h-5 text-purple-400 mx-auto mb-1.5" />
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter
-                value={progressData.summary.averageSleepHours || 0}
-                decimals={1}
-                suffix="h"
-              />
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Avg Sleep</p>
-          </Card>
-        </div>
+        <StatStrip
+          items={[
+            { label: 'Days logged', value: <AnimatedCounter value={progressData.summary.totalDays || 0} /> },
+            { label: 'Eaten a day', value: <AnimatedCounter value={progressData.summary.averageCaloriesConsumed || 0} />, note: 'kcal, average' },
+            { label: 'Burned a day', value: <AnimatedCounter value={progressData.summary.averageCaloriesBurned || 0} />, note: 'kcal, average' },
+            {
+              label: 'Weight change',
+              value: (
+                <AnimatedCounter
+                  value={progressData.summary.weightChange || 0}
+                  decimals={1}
+                  prefix={progressData.summary.weightChange > 0 ? '+' : ''}
+                  suffix=" kg"
+                />
+              ),
+            },
+            { label: 'Water a day', value: <AnimatedCounter value={progressData.summary.averageWaterIntake || 0} decimals={1} suffix=" L" /> },
+            { label: 'Sleep a night', value: <AnimatedCounter value={progressData.summary.averageSleepHours || 0} decimals={1} suffix=" h" /> },
+          ]}
+        />
       )}
 
       {/* ─── CHARTS CENTERPIECE ────────────────────────────────────────── */}
       {hasChartData ? (
-        <div className="space-y-8 sm:space-y-10">
+        <div className="space-y-4">
           {/* Weight Line Chart */}
           <Card className="p-6 sm:p-8">
-            <CardHeader className="p-0 pb-6 flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-cyan-500" />
-                  <span>Weight Trajectory</span>
-                </CardTitle>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Visualizing body mass changes over your selected timeframe
-                </p>
-              </div>
-              <Badge variant="brand" size="sm">
-                Target Trend
-              </Badge>
-            </CardHeader>
+            <h2 className="pb-4 text-2xl font-bold text-ink">Weight</h2>
 
             <div className="h-80 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
@@ -388,11 +294,11 @@ const Progress = () => {
                     type="monotone"
                     dataKey="weight"
                     name="Weight (kg)"
-                    stroke="#2B8355"
+                    stroke="var(--color-accent)"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: '#2B8355' }}
+                    dot={{ r: 4, fill: 'var(--color-accent)' }}
                     activeDot={{ r: 7 }}
-                    isAnimationActive={true}
+                    {...draw(0)}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -401,20 +307,7 @@ const Progress = () => {
 
           {/* Calorie Intake vs Burn Chart */}
           <Card className="p-6 sm:p-8">
-            <CardHeader className="p-0 pb-6 flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-amber-500" />
-                  <span>Calorie Inflow vs Outflow</span>
-                </CardTitle>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Daily consumed calories vs workout energy expenditure
-                </p>
-              </div>
-              <Badge variant="warning" size="sm">
-                Energy Balance
-              </Badge>
-            </CardHeader>
+            <h2 className="pb-4 text-2xl font-bold text-ink">Calories eaten and burned</h2>
 
             <div className="h-80 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
@@ -436,14 +329,14 @@ const Progress = () => {
                     name="Calories Consumed"
                     fill="#F5BE2E"
                     radius={[6, 6, 0, 0]}
-                    isAnimationActive={true}
+                    {...draw(150)}
                   />
                   <Bar
                     dataKey="caloriesBurned"
                     name="Calories Burned"
                     fill="#2B8355"
                     radius={[6, 6, 0, 0]}
-                    isAnimationActive={true}
+                    {...draw(300)}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -451,12 +344,9 @@ const Progress = () => {
           </Card>
 
           {/* Water & Sleep Side-by-Side */}
-          <div className="grid md:grid-cols-2 gap-8 lg:gap-10">
+          <div className="grid md:grid-cols-2 gap-4">
             <Card className="p-6 sm:p-8">
-              <CardTitle className="text-base flex items-center gap-2 mb-4">
-                <Droplet className="w-4 h-4 text-cyan-400" />
-                <span>Hydration Tracking (Liters)</span>
-              </CardTitle>
+              <h2 className="pb-4 text-xl font-bold text-ink">Water, in litres</h2>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={progressData.chartData}>
@@ -478,7 +368,7 @@ const Progress = () => {
                       stroke="#2B8355"
                       strokeWidth={2.5}
                       dot={{ r: 3 }}
-                      isAnimationActive={true}
+                      {...draw(450)}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -486,10 +376,7 @@ const Progress = () => {
             </Card>
 
             <Card className="p-6 sm:p-8">
-              <CardTitle className="text-base flex items-center gap-2 mb-4">
-                <Moon className="w-4 h-4 text-purple-400" />
-                <span>Sleep Cycles (Hours)</span>
-              </CardTitle>
+              <h2 className="pb-4 text-xl font-bold text-ink">Sleep, in hours</h2>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={progressData.chartData}>
@@ -511,7 +398,7 @@ const Progress = () => {
                       stroke="#C23A70"
                       strokeWidth={2.5}
                       dot={{ r: 3 }}
-                      isAnimationActive={true}
+                      {...draw(600)}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -522,11 +409,11 @@ const Progress = () => {
       ) : (
         <EmptyState
           icon={Activity}
-          title="No Progress Entries Yet"
-          description="Log your daily weight, calories consumed, water, and sleep to generate interactive analytics."
+          title="Nothing logged yet"
+          description="Log your weight, food, water and sleep for today and your charts start here."
           action={
             <Button variant="primary" size="md" onClick={() => setShowLogForm(true)} leftIcon={Plus}>
-              Log First Entry
+              Log today
             </Button>
           }
         />
@@ -536,8 +423,8 @@ const Progress = () => {
       <Modal
         isOpen={showLogForm}
         onClose={() => setShowLogForm(false)}
-        title={todayEntry ? "Edit Today's Health Metrics" : "Log Today's Health Metrics"}
-        description={todayEntry ? "Update your logged metrics for today." : "Record your weight, nutrition, hydration, and recovery."}
+        title={todayEntry ? "Edit today's entry" : 'Log today'}
+        description={todayEntry ? 'Change what you logged today.' : 'Fill in what you know. Only weight is needed.'}
         maxWidth="max-w-xl"
       >
         <form onSubmit={handleSubmitProgress} className="space-y-4 pt-2">
@@ -652,7 +539,7 @@ const Progress = () => {
               isLoading={saving}
               leftIcon={Save}
             >
-              {todayEntry ? 'Update Metrics' : 'Save Metrics'}
+              {todayEntry ? 'Save changes' : 'Save entry'}
             </Button>
           </div>
         </form>

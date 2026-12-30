@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion } from 'framer-motion';
-import { KeyRound, Mail, AlertCircle, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
-import { Button, Card } from '../components/ui';
+import { Mail, AlertCircle, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Button } from '../components/ui';
+import AuthLayout from '../components/AuthLayout';
 
 const COOLDOWN_SECONDS = 60;
 
@@ -62,27 +63,11 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-12 relative">
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="max-w-md w-full"
-      >
-        <Card className="p-8 sm:p-10 shadow-2xl border-slate-200/80 dark:border-white/10">
-          {/* Logo / Header Icon */}
-          <div className="text-center mb-8 space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/25 text-white mb-4">
-              <KeyRound className="w-7 h-7" />
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              Forgot Password?
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Enter your registered email address and we'll send you a link to reset your password.
-            </p>
-          </div>
-
+    <AuthLayout
+      title="Reset your password"
+      panelText="Back at the table in a minute."
+      form={
+        <>
           {/* Success Banner */}
           {successMessage && (
             <motion.div
@@ -120,12 +105,12 @@ const ForgotPassword = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                Email Address
+              <label htmlFor="email" className="block text-sm font-semibold text-ink mb-2">
+                Email
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
+                <input id="email"
                   type="email"
                   name="email"
                   value={email}
@@ -147,7 +132,7 @@ const ForgotPassword = () => {
               disabled={loading || cooldown > 0}
               isLoading={loading}
               rightIcon={ArrowRight}
-              className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25 mt-2"
+              className="w-full justify-center text-sm font-bold mt-2"
             >
               {cooldown > 0 ? `Resend Link in ${cooldown}s` : 'Send Reset Link'}
             </Button>
@@ -163,9 +148,11 @@ const ForgotPassword = () => {
               Back to Login
             </Link>
           </div>
-        </Card>
-      </motion.div>
-    </div>
+        </>
+      }
+    >
+      Enter the email you signed up with and we will send you a link.
+    </AuthLayout>
   );
 };
 

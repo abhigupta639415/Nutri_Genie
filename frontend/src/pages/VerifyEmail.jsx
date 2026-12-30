@@ -3,8 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getApiErrorMessage } from '../api';
 import { motion } from 'framer-motion';
-import { MailCheck, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
-import { Button, Card } from '../components/ui';
+import { AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Button } from '../components/ui';
+import AuthLayout from '../components/AuthLayout';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -102,33 +103,11 @@ const VerifyEmail = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-12 relative">
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="max-w-md w-full"
-      >
-        <Card className="p-8 sm:p-10 shadow-2xl border-slate-200/80 dark:border-white/10 text-center">
-          {/* Icon Header */}
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/25 text-white mb-5">
-            <MailCheck className="w-8 h-8" />
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white mb-2">
-            Verify Your Email
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-            Enter the 6-digit verification code sent to{' '}
-            {emailFromState ? (
-              <span className="font-semibold text-cyan-600 dark:text-cyan-400 block sm:inline">
-                {emailFromState}
-              </span>
-            ) : (
-              'your inbox'
-            )}
-          </p>
-
+    <AuthLayout
+      title="Check your email"
+      panelText="One code, then lunch."
+      form={
+        <>
           {/* Feedback banners */}
           {error && (
             <motion.div
@@ -161,7 +140,7 @@ const VerifyEmail = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
             {!emailFromState && (
               <div className="text-left">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   Email Address
                 </label>
                 <input
@@ -176,8 +155,8 @@ const VerifyEmail = () => {
             )}
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                Security Code
+              <label className="block text-sm font-semibold text-ink mb-2">
+                6-digit code
               </label>
               <input
                 type="text"
@@ -200,9 +179,9 @@ const VerifyEmail = () => {
               disabled={loading || code.length !== 6}
               isLoading={loading}
               rightIcon={ArrowRight}
-              className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25"
+              className="w-full justify-center text-sm font-bold"
             >
-              Verify & Enter NutriGenie
+              Verify and log in
             </Button>
           </form>
 
@@ -232,13 +211,22 @@ const VerifyEmail = () => {
                 to="/login"
                 className="text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
               >
-                ← Back to Login
+                Back to log in
               </Link>
             </div>
           </div>
-        </Card>
-      </motion.div>
-    </div>
+        </>
+      }
+    >
+      Enter the 6-digit code sent to{' '}
+      {emailFromState ? (
+        <span className="font-semibold text-ink break-all">
+          {emailFromState}
+        </span>
+      ) : (
+        'your inbox'
+      )}
+    </AuthLayout>
   );
 };
 

@@ -1,52 +1,36 @@
 import React, { useEffect, useRef } from 'react';
-import { useMotionValue, useSpring, useReducedMotion } from 'framer-motion';
+import { animate, useReducedMotion } from 'framer-motion';
+import { easeOut } from '../motion/tokens';
 
-export const AnimatedCounter = ({
-  value = 0,
-  duration = 1.2,
-  decimals = 0,
-  prefix = '',
-  suffix = '',
-  className = '',
-}) => {
-  const numericValue = typeof value === 'number' ? value : parseFloat(value) || 0;
-  const prefersReducedMotion = useReducedMotion();
-  const motionVal = useMotionValue(prefersReducedMotion ? numericValue : 0);
-  const springVal = useSpring(motionVal, {
-    damping: 30,
-    stiffness: 100,
-  });
+// Counts from the number shown before to the new one. Screen readers get the final number only.
+export const AnimatedCounter = ({ value = 0, duration = 0.9, decimals = 0, prefix = '', suffix = '', className = '' }) => {
+  const target = Number(value) || 0;
+  const reduceMotion = useReducedMotion();
+  const visibleRef = useRef(null);
+  const shownRef = useRef(0);
 
-  const spanRef = useRef(null);
+  const format = (number) =>
+    `${prefix}${number.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`;
+  const formatRef = useRef(format);
+  formatRef.current = format;
 
   useEffect(() => {
-    if (prefersReducedMotion) {
-      if (spanRef.current) {
-        spanRef.current.textContent = `${prefix}${numericValue.toFixed(decimals)}${suffix}`;
-      }
-      return;
+    const show = (number) => {
+      shownRef.current = number;
+      if (visibleRef.current) visibleRef.current.textContent = formatRef.current(number);
+    };
+    if (reduceMotion || shownRef.current === target) {
+      show(target);
+      return undefined;
     }
-
-    motionVal.set(numericValue);
-  }, [numericValue, prefersReducedMotion, motionVal, prefix, suffix, decimals]);
-
-  useEffect(() => {
-    if (prefersReducedMotion) return;
-
-    const unsubscribe = springVal.on('change', (latest) => {
-      if (spanRef.current) {
-        spanRef.current.textContent = `${prefix}${latest.toFixed(decimals)}${suffix}`;
-      }
-    });
-
-    return () => unsubscribe();
-  }, [springVal, decimals, prefix, suffix, prefersReducedMotion]);
+    const controls = animate(shownRef.current, target, { duration, ease: easeOut, onUpdate: show });
+    return () => controls.stop();
+  }, [target, duration, reduceMotion, decimals, prefix, suffix]);
 
   return (
-    <span ref={spanRef} className={className}>
-      {prefix}
-      {numericValue.toFixed(decimals)}
-      {suffix}
+    <span className={`tabular-nums ${className}`}>
+      <span ref={visibleRef} aria-hidden="true" />
+      <span className="sr-only">{format(target)}</span>
     </span>
   );
 };

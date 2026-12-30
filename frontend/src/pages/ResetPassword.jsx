@@ -3,7 +3,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion } from 'framer-motion';
 import { Lock, Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, RotateCcw } from 'lucide-react';
-import { Button, Card } from '../components/ui';
+import { Button } from '../components/ui';
+import AuthLayout from '../components/AuthLayout';
 
 const ResetPassword = () => {
   const [token, setToken] = useState('');
@@ -72,27 +73,11 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-12 relative">
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="max-w-md w-full"
-      >
-        <Card className="p-8 sm:p-10 shadow-2xl border-slate-200/80 dark:border-white/10">
-          {/* Header */}
-          <div className="text-center mb-8 space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/25 text-white mb-4">
-              <Lock className="w-7 h-7" />
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              Set New Password
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Please enter your new password below.
-            </p>
-          </div>
-
+    <AuthLayout
+      title="Set a new password"
+      panelText="Back at the table in a minute."
+      form={
+        <>
           {/* Success Screen */}
           {success ? (
             <motion.div
@@ -120,7 +105,7 @@ const ResetPassword = () => {
                   })
                 }
                 rightIcon={ArrowRight}
-                className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25"
+                className="w-full justify-center text-sm font-bold"
               >
                 Go to Login Now
               </Button>
@@ -160,7 +145,7 @@ const ResetPassword = () => {
                 <form onSubmit={handleSubmit} className="space-y-5">
                   {/* New Password */}
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-ink mb-2">
                       New Password
                     </label>
                     <div className="relative">
@@ -190,7 +175,7 @@ const ResetPassword = () => {
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-ink mb-2">
                       Confirm New Password
                     </label>
                     <div className="relative">
@@ -224,7 +209,7 @@ const ResetPassword = () => {
                     size="lg"
                     isLoading={loading}
                     rightIcon={ArrowRight}
-                    className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25 mt-2"
+                    className="w-full justify-center text-sm font-bold mt-2"
                   >
                     Reset Password
                   </Button>
@@ -237,14 +222,16 @@ const ResetPassword = () => {
                   to="/login"
                   className="text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
                 >
-                  ← Back to Login
+                  Back to log in
                 </Link>
               </div>
             </>
           )}
-        </Card>
-      </motion.div>
-    </div>
+        </>
+      }
+    >
+      Choose a password with at least 6 characters.
+    </AuthLayout>
   );
 };
 

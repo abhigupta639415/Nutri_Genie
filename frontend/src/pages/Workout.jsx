@@ -1,31 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Dumbbell,
-  Heart,
-  Flame,
-  TrendingUp,
-  RefreshCw,
-  CheckCircle2,
-  Circle,
-  Calendar,
-  Clock,
-  Target,
-  Zap,
-  Check,
-  Lock,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  Smile,
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Dumbbell, Heart, Flame, RefreshCw, Circle, Calendar, Clock, Zap, Check, Lock, Smile } from 'lucide-react';
 import { fatLossWorkouts } from '../data/fatLossWorkouts';
 import { muscleGainWorkouts } from '../data/muscleGainWorkouts';
 import { stayFitWorkouts } from '../data/stayFitWorkouts';
 import { useAuth } from '../context/AuthContext';
-import { Button, Card, Badge, AnimatedCounter, Skeleton } from '../components/ui';
+import { Button, Card, Badge, Skeleton } from '../components/ui';
+import { AnimatedCheck, PillTabs, ProgressBar, Sprinkle, duration, easeOut } from '../components/motion';
 import { PageContainer } from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
 
 const Workout = () => {
   const { user } = useAuth();
@@ -42,6 +26,8 @@ const Workout = () => {
   const [planDurationWeeks, setPlanDurationWeeks] = useState(4);
   const [planDurationDays, setPlanDurationDays] = useState(28);
   const [selectedWeek, setSelectedWeek] = useState(1);
+  const [weekDirection, setWeekDirection] = useState(0); // -1 or 1, the side the next week slides in from
+  const [celebration, setCelebration] = useState(null); // the day that was just marked as done
 
   const allWorkouts = useMemo(() => ({
     fatLoss: fatLossWorkouts,
@@ -50,15 +36,15 @@ const Workout = () => {
   }), []);
 
   const goalOptions = [
-    { value: 'fatLoss', label: 'Fat Loss', icon: Flame, color: 'from-amber-500 to-rose-600' },
-    { value: 'muscleGain', label: 'Muscle Gain', icon: Dumbbell, color: 'from-cyan-500 to-indigo-600' },
-    { value: 'stayFit', label: 'Stay Fit & Toned', icon: Heart, color: 'from-emerald-500 to-teal-600' },
+    { value: 'fatLoss', label: 'Lose fat' },
+    { value: 'muscleGain', label: 'Build muscle' },
+    { value: 'stayFit', label: 'Stay fit' },
   ];
 
   const levelOptions = [
-    { value: 'beginner', label: 'Beginner', badge: 'accent' },
-    { value: 'intermediate', label: 'Intermediate', badge: 'brand' },
-    { value: 'advanced', label: 'Advanced', badge: 'purple' },
+    { value: 'beginner', label: 'Beginner' },
+    { value: 'intermediate', label: 'Intermediate' },
+    { value: 'advanced', label: 'Advanced' },
   ];
 
   const typeBadges = {
@@ -292,6 +278,7 @@ const Workout = () => {
 
     const wasCompleted = !!completedDays[dayNum];
     const newCompleted = !wasCompleted;
+    if (newCompleted) setCelebration({ day: dayNum, at: Date.now() });
 
     const updated = {
       ...completedDays,
@@ -368,6 +355,11 @@ const Workout = () => {
     await loadPlan();
   };
 
+  const changeWeek = (week) => {
+    setWeekDirection(Math.sign(week - selectedWeek));
+    setSelectedWeek(week);
+  };
+
   // Compute total weeks
   const totalWeeks = useMemo(() => {
     return planDurationWeeks || Math.ceil(planDurationDays / 7) || 4;
@@ -397,184 +389,50 @@ const Workout = () => {
   }, [weekCompletedCount, currentWeekDays.length]);
 
   return (
-    <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-      {/* ─── HEADER ────────────────────────────────────────────────────── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <PageContainer className="py-8 lg:py-10 space-y-8">
+      <PageHeader
+        title="Your workouts"
+        actions={
+          <Button variant="secondary" size="md" onClick={regeneratePlan} leftIcon={RefreshCw}>
+            Start again from day 1
+          </Button>
+        }
+      >
+        {planDurationWeeks} weeks, the same length as your meal plan. Sundays are for rest.
+      </PageHeader>
+
+      <div className="flex flex-wrap gap-x-10 gap-y-5">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="brand" size="sm">
-              Adaptive Multi-Week Plan
-            </Badge>
-            <Badge variant="accent" size="sm">
-              {planDurationWeeks}-Week Journey
-            </Badge>
-            <span className="text-xs text-slate-400 hidden sm:inline">
-              • Calendar Sundays Dedicated to Recovery
-            </span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Your {planDurationWeeks}-Week Workout Plan 💪
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Progressive splits synchronized with your meal plan duration, featuring dynamic Sunday recovery.
-          </p>
+          <p className="mb-2 text-base font-bold text-ink">Goal</p>
+          <PillTabs label="Goal" options={goalOptions} value={selectedGoal} onChange={setSelectedGoal} />
         </div>
-
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={regeneratePlan}
-          leftIcon={RefreshCw}
-        >
-          Reset Workout Cycle
-        </Button>
+        <div>
+          <p className="mb-2 text-base font-bold text-ink">Level</p>
+          <PillTabs label="Level" options={levelOptions} value={selectedLevel} onChange={setSelectedLevel} />
+        </div>
       </div>
 
-      {/* ─── GOAL & LEVEL SELECTORS ────────────────────────────────────── */}
-      <div className="grid md:grid-cols-2 gap-8 lg:gap-10">
-        {/* Goal Selector */}
-        <Card className="p-6 sm:p-8">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-            <Target className="w-4 h-4 text-cyan-500" />
-            <span>Target Fitness Focus</span>
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {goalOptions.map((option) => {
-              const Icon = option.icon;
-              const isSelected = selectedGoal === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSelectedGoal(option.value)}
-                  className={`relative p-3.5 rounded-2xl text-center flex flex-col items-center justify-center gap-2 transition-all cursor-pointer border ${
-                    isSelected
-                      ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-700 dark:text-cyan-300 shadow-sm'
-                      : 'border-slate-200/80 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                      isSelected
-                        ? 'bg-cyan-500 text-white shadow-md shadow-cyan-500/30'
-                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-bold">{option.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* Level Selector */}
-        <Card className="p-6 sm:p-8">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-indigo-500" />
-            <span>Experience & Intensity</span>
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {levelOptions.map((option) => {
-              const isSelected = selectedLevel === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSelectedLevel(option.value)}
-                  className={`p-3.5 rounded-2xl text-center flex flex-col items-center justify-center gap-2 transition-all cursor-pointer border ${
-                    isSelected
-                      ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                      : 'border-slate-200/80 dark:border-white/5 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  <span className="text-sm font-bold">{option.label}</span>
-                  <Badge variant={option.badge} size="sm">
-                    {option.value === 'beginner' ? '30m' : option.value === 'intermediate' ? '45m' : '60m'}
-                  </Badge>
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-
-      {/* ─── WEEK NAVIGATION BAR ───────────────────────────────────────── */}
-      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedWeek((prev) => Math.max(1, prev - 1))}
-            disabled={selectedWeek === 1}
-            aria-label="Previous week"
-            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5 text-slate-700 dark:text-slate-300" />
-          </button>
+      {/* ─── THIS WEEK ─────────────────────────────────────────────────── */}
+      <Card className="p-5 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <h2 className="text-2xl font-bold text-ink">
               Week {selectedWeek} of {totalWeeks}
             </h2>
-            <p className="text-xs text-slate-400">
-              Days {(selectedWeek - 1) * 7 + 1} – {Math.min(selectedWeek * 7, planDurationDays)} of {planDurationDays}
+            <p className="text-base text-ink-soft">
+              {weekCompletedCount} of {currentWeekDays.length} days done this week, {overallCompletedCount} of{' '}
+              {planDurationDays} in all
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setSelectedWeek((prev) => Math.min(totalWeeks, prev + 1))}
-            disabled={selectedWeek >= totalWeeks}
-            aria-label="Next week"
-            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight className="w-5 h-5 text-slate-700 dark:text-slate-300" />
-          </button>
-        </div>
-
-        {/* Week Pill Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => setSelectedWeek(w)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                w === selectedWeek
-                  ? 'bg-cyan-500 text-white shadow-sm shadow-cyan-500/30'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200/60 dark:border-white/5'
-              }`}
-            >
-              Week {w}
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      {/* ─── WEEKLY COMPLETION STRIP ───────────────────────────────────── */}
-      <Card className="p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-              Week {selectedWeek} Completion
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {weekCompletedCount} of {currentWeekDays.length} routines completed this week • {overallCompletedCount} of {planDurationDays} overall
-            </p>
-          </div>
-          <div className="text-2xl font-black text-cyan-600 dark:text-cyan-400">
-            <AnimatedCounter value={weekCompletionPercentage} suffix="%" />
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
-          <motion.div
-            className="bg-gradient-to-r from-cyan-500 via-teal-500 to-indigo-600 h-full rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${weekCompletionPercentage}%` }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
+          <PillTabs
+            label="Choose a week"
+            value={selectedWeek}
+            onChange={changeWeek}
+            options={Array.from({ length: totalWeeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }))}
           />
         </div>
+
+        <ProgressBar value={weekCompletionPercentage} label={`Week ${selectedWeek}, days done`} className="h-2.5" />
 
         {/* Selected Week's Day Pills */}
         <div className="grid grid-cols-7 gap-2 pt-2">
@@ -612,7 +470,7 @@ const Workout = () => {
               >
                 <span>D{day.day}</span>
                 {isDone ? (
-                  <Check className="w-3.5 h-3.5 mx-auto mt-0.5" />
+                  <AnimatedCheck checked size={14} className="mx-auto mt-0.5" />
                 ) : dayInfo.isLocked ? (
                   <Lock className="w-3 h-3 mx-auto mt-0.5 text-slate-400 dark:text-slate-500" />
                 ) : isRest ? (
@@ -641,8 +499,14 @@ const Workout = () => {
 
       {/* ─── WORKOUT CARDS FOR SELECTED WEEK ───────────────────────────── */}
       {!loading && (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-          {currentWeekDays.map((day, idx) => {
+        <motion.div
+          key={selectedWeek}
+          initial={{ opacity: 0, x: weekDirection * 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: duration.base, ease: easeOut }}
+          className="grid md:grid-cols-2 xl:grid-cols-3 gap-4"
+        >
+          {currentWeekDays.map((day) => {
             const isCompleted = completedDays[day.day];
             const dayInfo = getDayInfo(day.day);
             const isRest = day.isRestDay || day.type === 'rest' || dayInfo.isSunday;
@@ -651,12 +515,7 @@ const Workout = () => {
             // ─── REST DAY CARD ─────────────────────────────────────────────
             if (isRest) {
               return (
-                <motion.div
-                  key={day.day}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: idx * 0.05 }}
-                >
+                <div key={day.day}>
                   <Card
                     className={`h-full flex flex-col justify-between overflow-hidden border transition-all ${
                       dayInfo.isLocked
@@ -687,20 +546,17 @@ const Workout = () => {
                           </div>
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-slate-400">
-                                Day {day.day} • {dayInfo.formattedDate}
+                              <span className="text-sm font-semibold text-ink-soft">
+                                Day {day.day}, {dayInfo.formattedDate}
                               </span>
-                              <Badge variant="accent" size="sm">
-                                REST & RECOVERY
-                              </Badge>
                               {dayInfo.isToday && (
                                 <Badge variant="brand" size="sm">
-                                  TODAY
+                                  Today
                                 </Badge>
                               )}
                             </div>
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-tight mt-0.5">
-                              Sunday Recovery Day
+                              Rest day
                             </h3>
                           </div>
                         </div>
@@ -721,62 +577,34 @@ const Workout = () => {
                                 ? `Mark Day ${day.day} incomplete`
                                 : `Mark Day ${day.day} complete`
                             }
-                            className={`p-2 rounded-xl transition-colors shrink-0 ${
+                            className={`relative p-2 rounded-xl transition-colors shrink-0 ${
                               isCompleted
                                 ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-teal-500'
                             }`}
                           >
-                            {isCompleted ? (
-                              <CheckCircle2 className="w-5 h-5" />
-                            ) : (
-                              <Circle className="w-5 h-5" />
-                            )}
+                            <Sprinkle startedAt={celebration?.day === day.day && celebration.at} />
+                            <span className="grid place-items-center w-5 h-5 rounded-full border-2 border-current">
+                              <AnimatedCheck checked={Boolean(isCompleted)} size={14} strokeWidth={4} />
+                            </span>
                           </button>
                         )}
                       </div>
 
                       {/* Day Meta */}
-                      <div className="px-6 py-3 bg-teal-500/5 dark:bg-teal-950/20 flex items-center justify-between text-xs text-teal-700 dark:text-teal-300 font-medium">
-                        <span className="flex items-center gap-1.5">
-                          <Heart className="w-3.5 h-3.5 text-teal-500" />
-                          Restorative Active Rest
-                        </span>
-                        <span className="flex items-center gap-1.5 text-slate-400">
-                          0 Heavy Sets Scheduled
-                        </span>
-                      </div>
-
-                      {/* Recovery Content */}
-                      <div className="p-6 space-y-4">
-                        <div className="p-4 rounded-xl bg-teal-500/10 dark:bg-teal-950/30 border border-teal-500/20 space-y-2">
-                          <div className="flex items-center gap-2 text-teal-800 dark:text-teal-200 font-bold text-xs">
-                            <Sparkles className="w-4 h-4 text-teal-500" />
-                            <span>Sunday Muscle Repair Protocol</span>
-                          </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Sundays are reserved for muscle protein synthesis, central nervous system recharge, and tissue regeneration. No lifting or strenuous cardio today!
-                          </p>
-                        </div>
-
-                        <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">💧</span>
-                            <span>Hydrate thoroughly (2.5 – 3 liters of water)</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">🚶</span>
-                            <span>Optional: 20-30 min gentle nature stroll</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">🧘</span>
-                            <span>Light full-body mobility and deep breathing</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-base">💤</span>
-                            <span>Target 8 hours of uninterrupted deep sleep</span>
-                          </div>
-                        </div>
+                      <div className="p-6">
+                        <p className="text-base text-ink leading-snug">
+                          No lifting today. Muscles repair and grow while you rest.
+                        </p>
+                        <ul className="mt-4 text-base text-ink-soft">
+                          {['Drink 2.5 to 3 litres of water', 'Take an easy 20 minute walk if you like', 'Stretch and breathe slowly', 'Aim for 8 hours of sleep'].map(
+                            (tip) => (
+                              <li key={tip} className="py-2.5 border-t border-line leading-snug">
+                                {tip}
+                              </li>
+                            )
+                          )}
+                        </ul>
                       </div>
                     </div>
 
@@ -790,7 +618,7 @@ const Workout = () => {
                           leftIcon={Lock}
                           className="w-full justify-center text-xs font-bold opacity-60 cursor-not-allowed border-slate-300 dark:border-white/10 text-slate-400"
                         >
-                          Unlocks on {dayInfo.formattedDate}
+                          Opens on {dayInfo.formattedDate}
                         </Button>
                       ) : (
                         <Button
@@ -801,26 +629,21 @@ const Workout = () => {
                           className="w-full justify-center text-xs font-bold"
                         >
                           {isCompleted
-                            ? 'Rest Day Observed ✓'
+                            ? 'Rested'
                             : dayInfo.isToday
-                            ? "Log Today's Rest"
-                            : 'Mark Rest Day Observed'}
+                            ? "Mark today's rest"
+                            : 'Mark as rested'}
                         </Button>
                       )}
                     </div>
                   </Card>
-                </motion.div>
+                </div>
               );
             }
 
             // ─── ACTIVE TRAINING DAY CARD ──────────────────────────────────
             return (
-              <motion.div
-                key={day.day}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: idx * 0.05 }}
-              >
+              <div key={day.day}>
                 <Card
                   className={`h-full flex flex-col justify-between overflow-hidden border transition-all ${
                     dayInfo.isLocked
@@ -851,8 +674,8 @@ const Workout = () => {
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-slate-400">
-                              Day {day.day} • {dayInfo.formattedDate}
+                            <span className="text-sm font-semibold text-ink-soft">
+                              Day {day.day}, {dayInfo.formattedDate}
                             </span>
                             <Badge
                               variant={
@@ -860,11 +683,11 @@ const Workout = () => {
                               }
                               size="sm"
                             >
-                              {day.type?.toUpperCase()}
+                              <span className={day.type === 'hiit' ? 'uppercase' : 'capitalize'}>{day.type}</span>
                             </Badge>
                             {dayInfo.isToday && (
                               <Badge variant="brand" size="sm">
-                                TODAY
+                                Today
                               </Badge>
                             )}
                           </div>
@@ -890,17 +713,16 @@ const Workout = () => {
                               ? `Mark Day ${day.day} incomplete`
                               : `Mark Day ${day.day} complete`
                           }
-                          className={`p-2 rounded-xl transition-colors shrink-0 ${
+                          className={`relative p-2 rounded-xl transition-colors shrink-0 ${
                             isCompleted
                               ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-cyan-500'
                           }`}
                         >
-                          {isCompleted ? (
-                            <CheckCircle2 className="w-5 h-5" />
-                          ) : (
-                            <Circle className="w-5 h-5" />
-                          )}
+                          <Sprinkle startedAt={celebration?.day === day.day && celebration.at} />
+                          <span className="grid place-items-center w-5 h-5 rounded-full border-2 border-current">
+                            <AnimatedCheck checked={Boolean(isCompleted)} size={14} strokeWidth={4} />
+                          </span>
                         </button>
                       )}
                     </div>
@@ -924,16 +746,16 @@ const Workout = () => {
                           key={exIdx}
                           className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-white/5 space-y-1"
                         >
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                          <div className="flex items-center justify-between gap-3 text-sm font-bold text-ink">
                             <span>{ex.name}</span>
-                            <span className="text-cyan-600 dark:text-cyan-400 text-[11px]">
+                            <span className="shrink-0 text-accent tabular-nums">
                               {ex.sets && ex.reps && ex.sets !== '-'
                                 ? `${ex.sets} × ${ex.reps}`
                                 : ex.duration || 'Full Set'}
                             </span>
                           </div>
                           {ex.notes && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                            <p className="text-sm text-ink-soft leading-snug">
                               {ex.notes}
                             </p>
                           )}
@@ -952,7 +774,7 @@ const Workout = () => {
                         leftIcon={Lock}
                         className="w-full justify-center text-xs font-bold opacity-60 cursor-not-allowed border-slate-300 dark:border-white/10 text-slate-400"
                       >
-                        Unlocks on {dayInfo.formattedDate}
+                        Opens on {dayInfo.formattedDate}
                       </Button>
                     ) : (
                       <Button
@@ -963,18 +785,18 @@ const Workout = () => {
                         className="w-full justify-center text-xs font-bold"
                       >
                         {isCompleted
-                          ? 'Completed ✓'
+                          ? 'Done'
                           : dayInfo.isToday
-                          ? "Complete Today's Workout"
-                          : 'Mark Day Complete'}
+                          ? "Mark today's workout as done"
+                          : 'Mark as done'}
                       </Button>
                     )}
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </PageContainer>
   );

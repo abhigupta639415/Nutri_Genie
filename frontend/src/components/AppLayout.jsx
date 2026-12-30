@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Bot,
   CheckSquare,
@@ -19,6 +20,8 @@ import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdes
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import Logo from './Logo';
+import { settle } from './motion';
 
 const dailyItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -33,16 +36,6 @@ const toolItems = [
   { path: '/chatbot', label: 'NutriBot', icon: Bot },
 ];
 
-const Logo = () => (
-  <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-    <circle cx="16" cy="16" r="16" fill="#F5BE2E" />
-    <circle cx="16" cy="16" r="12.5" fill="none" stroke="#10241B" strokeWidth="1.5" />
-    <circle cx="11.5" cy="12" r="3.6" fill="#14593B" />
-    <circle cx="20" cy="13.5" r="4.6" fill="#A81E57" />
-    <circle cx="14" cy="21" r="4" fill="#10241B" />
-  </svg>
-);
-
 const ThemeToggle = () => {
   const { darkMode, toggleDarkMode } = useTheme();
   const label = darkMode ? 'Switch to light mode' : 'Switch to dark mode';
@@ -51,8 +44,18 @@ const ThemeToggle = () => {
       label={label}
       tooltip={label}
       variant="ghost"
-      icon={darkMode ? <Sun size={18} /> : <Moon size={18} />}
-      onClick={toggleDarkMode}
+      icon={
+        <motion.span
+          key={darkMode ? 'dark' : 'light'}
+          initial={{ rotate: -70, scale: 0.5 }}
+          animate={{ rotate: 0, scale: 1 }}
+          transition={settle}
+          className="grid place-items-center"
+        >
+          {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+        </motion.span>
+      }
+      onClick={(event) => toggleDarkMode(event?.currentTarget)}
     />
   );
 };
