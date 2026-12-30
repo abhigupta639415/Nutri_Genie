@@ -17,31 +17,34 @@ import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { AnimatedCounter } from '../components/ui';
+import { ProgressBar, duration, easeOut } from '../components/motion';
 import { PageContainer } from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
+import StatStrip from '../components/StatStrip';
 
 const categoryConfig = {
-  workout: { name: 'Workout', badge: 'cyan', emoji: '🏋️' },
-  meal: { name: 'Meal', badge: 'green', emoji: '🥗' },
-  water: { name: 'Water', badge: 'blue', emoji: '💦' },
-  sleep: { name: 'Sleep', badge: 'purple', emoji: '🛌' },
-  habit: { name: 'Habit', badge: 'orange', emoji: '✨' },
-  other: { name: 'Other', badge: 'neutral', emoji: '📋' },
+  workout: { name: 'Workout', badge: 'cyan' },
+  meal: { name: 'Meal', badge: 'green' },
+  water: { name: 'Water', badge: 'blue' },
+  sleep: { name: 'Sleep', badge: 'purple' },
+  habit: { name: 'Habit', badge: 'orange' },
+  other: { name: 'Other', badge: 'neutral' },
 };
 
 const priorityConfig = {
-  low: { badge: 'green', label: 'Low', emoji: '🟢' },
-  medium: { badge: 'yellow', label: 'Medium', emoji: '🟡' },
-  high: { badge: 'red', label: 'High', emoji: '🔴' },
+  low: { badge: 'green', label: 'Low' },
+  medium: { badge: 'yellow', label: 'Medium' },
+  high: { badge: 'red', label: 'High' },
 };
 
 const categoryOptions = Object.entries(categoryConfig).map(([value, c]) => ({
   value,
-  label: `${c.emoji} ${c.name}`,
+  label: c.name,
 }));
 
 const priorityOptions = Object.entries(priorityConfig).map(([value, p]) => ({
   value,
-  label: `${p.emoji} ${p.label}`,
+  label: p.label,
 }));
 
 const recurringOptions = [
@@ -214,12 +217,17 @@ const Todos = () => {
   };
 
   const handleToggleTodo = async (id) => {
+    const flip = () =>
+      setTodos((prev) => prev.map((todo) => (todo._id === id ? { ...todo, completed: !todo.completed } : todo)));
+
+    flip(); // Show the tick straight away; the server can take a while to wake up.
     try {
       await api.patch(`/api/todos/${id}/toggle`);
       fetchTodos();
       fetchStats();
     } catch (error) {
       console.error('Error toggling todo:', error);
+      flip();
     }
   };
 
@@ -247,72 +255,32 @@ const Todos = () => {
   };
 
   const todosExist = Boolean(stats?.total);
+  const donePercent = stats?.total ? Math.round((stats.completed / stats.total) * 100) : 0;
 
   return (
-    <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-      {/* ─── HEADER ────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <Badge variant="cyan" label="Habits & Disciplines" />
-            <span className="text-xs text-slate-400">• Daily Accountability</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Daily Fitness Tasks ✅
-          </h1>
-          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1.5">
-            Manage hydration, meal logging, workout splits, and recovery routines.
-          </p>
-        </div>
+    <PageContainer className="py-8 lg:py-10 space-y-8">
+      <PageHeader
+        title="Today's tasks"
+        actions={
+          <Button label="Add a task" variant="primary" size="lg" icon={<Plus size={18} />} onClick={() => setShowAddModal(true)} />
+        }
+      >
+        Water, meals, training and sleep, ticked off as you go.
+      </PageHeader>
 
-        <Button
-          label="Add New Task"
-          variant="primary"
-          size="lg"
-          icon={<Plus size={18} />}
-          onClick={() => setShowAddModal(true)}
-          className="self-start sm:self-auto"
-        />
-      </div>
-
-      {/* ─── STATS SUMMARY CARDS ───────────────────────────────────────── */}
       {stats && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-          <Card padding={6} className="text-center">
-            <span className="text-xs text-slate-400 font-semibold block mb-1">Total Tasks</span>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              <AnimatedCounter value={stats.total || 0} />
-            </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">All active items</p>
-          </Card>
-
-          <Card padding={6} className="text-center">
-            <span className="text-xs text-slate-400 font-semibold block mb-1">Completed</span>
-            <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-              <AnimatedCounter value={stats.completed || 0} />
-            </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">Successfully marked</p>
-          </Card>
-
-          <Card padding={6} className="text-center">
-            <span className="text-xs text-slate-400 font-semibold block mb-1">Pending</span>
-            <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
-              <AnimatedCounter value={stats.pending || 0} />
-            </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">To do today</p>
-          </Card>
-
-          <Card padding={6} className="text-center">
-            <span className="text-xs text-slate-400 font-semibold block mb-1">Completion Rate</span>
-            <div className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400">
-              <AnimatedCounter
-                value={stats.total ? Math.round((stats.completed / stats.total) * 100) : 0}
-                suffix="%"
-              />
-            </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">Habit score</p>
-          </Card>
-        </div>
+        <StatStrip
+          items={[
+            {
+              label: 'Done',
+              value: <AnimatedCounter value={donePercent} suffix="%" />,
+              note: <ProgressBar value={donePercent} label="Tasks done" />,
+            },
+            { label: 'Finished', value: <AnimatedCounter value={stats.completed || 0} /> },
+            { label: 'Left to do', value: <AnimatedCounter value={stats.pending || 0} /> },
+            { label: 'All tasks', value: <AnimatedCounter value={stats.total || 0} /> },
+          ]}
+        />
       )}
 
       {/* ─── CATEGORY & STATUS FILTERS ─────────────────────────────────── */}
@@ -354,16 +322,16 @@ const Todos = () => {
       ) : todos.length === 0 ? (
         <EmptyState
           icon={<CheckSquare size={32} />}
-          title="No Tasks Found"
+          title="No tasks here"
           headingLevel={2}
           description={
             filterCategory !== 'all' || filterCompleted !== 'all'
-              ? 'No tasks match your active filters. Try clearing filters or creating a new task.'
-              : 'You have no daily tasks yet. Stay disciplined by adding hydration, workout, or nutrition habits.'
+              ? 'Nothing matches these filters. Choose All to see every task.'
+              : 'Start with one small thing, like a glass of water before breakfast.'
           }
           actions={
             <Button
-              label={todosExist ? 'Add a Task' : 'Add Your First Task'}
+              label={todosExist ? 'Add a task' : 'Add your first task'}
               variant="primary"
               icon={<Plus size={16} />}
               onClick={() => setShowAddModal(true)}
@@ -371,8 +339,8 @@ const Todos = () => {
           }
         />
       ) : (
-        <div className="space-y-4">
-          <AnimatePresence initial={false}>
+        <div className="space-y-3">
+          <AnimatePresence initial={false} mode="popLayout">
             {todos.map((todo) => {
               const cat = categoryConfig[todo.category] || categoryConfig.other;
               const prio = priorityConfig[todo.priority] || priorityConfig.medium;
@@ -381,12 +349,12 @@ const Todos = () => {
                 <motion.div
                   key={todo._id}
                   layout
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.2 }}
+                  exit={{ opacity: 0, x: 40, transition: { duration: duration.quick } }}
+                  transition={{ duration: duration.base, ease: easeOut }}
                 >
-                  <Card padding={5} className={todo.completed ? 'opacity-70' : ''}>
+                  <Card padding={5}>
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-start gap-3.5 flex-1 min-w-0">
                         <CheckboxInput
@@ -399,15 +367,12 @@ const Todos = () => {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
                             <span
-                              className={`text-sm sm:text-base font-bold leading-tight ${
-                                todo.completed
-                                  ? 'line-through text-slate-500 dark:text-slate-400'
-                                  : 'text-slate-900 dark:text-white'
-                              }`}
+                              data-done={Boolean(todo.completed)}
+                              className={`strike text-base font-bold leading-snug ${todo.completed ? 'text-ink-soft' : 'text-ink'}`}
                             >
                               {todo.title}
                             </span>
-                            <Badge variant={cat.badge} label={`${cat.emoji} ${cat.name}`} />
+                            <Badge variant={cat.badge} label={cat.name} />
                             <Badge variant={prio.badge} label={prio.label} />
                             {todo.recurring && (
                               <Badge
@@ -418,13 +383,13 @@ const Todos = () => {
                           </div>
 
                           {todo.description && (
-                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                            <p className="text-sm text-ink-soft line-clamp-2 leading-snug">
                               {todo.description}
                             </p>
                           )}
 
                           {todo.dueDate && (
-                            <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            <div className="flex items-center gap-1 text-sm text-ink-soft mt-1">
                               <Calendar className="w-3 h-3" />
                               <span>
                                 Due {new Date(todo.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
@@ -462,14 +427,14 @@ const Todos = () => {
       {/* ─── ADD, EDIT AND DELETE DIALOGS ──────────────────────────────── */}
       <Dialog isOpen={showAddModal} onOpenChange={setShowAddModal} purpose="form" width={512}>
         <DialogHeader
-          title="Create New Fitness Task"
-          subtitle="Add a meal prep, workout routine, or healthy habit to track."
+          title="Add a task"
+          subtitle="A meal to prepare, a workout or a habit to keep."
           onOpenChange={setShowAddModal}
         />
         {showAddModal && (
           <TaskForm
             initialTodo={emptyTodo}
-            submitLabel="Add Task"
+            submitLabel="Add task"
             onSubmit={handleAddTodo}
             onCancel={() => setShowAddModal(false)}
           />
@@ -483,15 +448,15 @@ const Todos = () => {
         width={512}
       >
         <DialogHeader
-          title="Edit Task"
-          subtitle="Update your task details or target date."
+          title="Edit task"
+          subtitle="Change the details or the due date."
           onOpenChange={() => setEditingTodo(null)}
         />
         {editingTodo && (
           <TaskForm
             key={editingTodo._id}
             initialTodo={editingTodo}
-            submitLabel="Update Task"
+            submitLabel="Save changes"
             onSubmit={handleEditTodo}
             onCancel={() => setEditingTodo(null)}
           />

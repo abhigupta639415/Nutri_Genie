@@ -2,26 +2,16 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import {
-  Check,
-  Target,
-  Flame,
-  ChevronLeft,
-  ChevronRight,
-  Award,
-  Zap,
-  Calendar,
-  Settings,
-  Sparkles,
-  RefreshCw,
-  RotateCcw,
-  Lock,
-} from 'lucide-react';
+import { Flame, Zap, Settings, Sparkles, RefreshCw, RotateCcw, Lock } from 'lucide-react';
 
 import { SLOT_DEFAULTS } from '../utils/mealImageResolver';
 import { useMealImage } from '../hooks/useMealImage';
 import { Button, Card, Badge, Skeleton, AnimatedCounter } from '../components/ui';
+import { AnimatedCheck, PillTabs, ProgressBar, Sprinkle, duration, easeOut } from '../components/motion';
 import { PageContainer } from '../components/PageContainer';
+import PageHeader from '../components/PageHeader';
+import StatStrip from '../components/StatStrip';
+import ThaliLoader from '../components/ThaliLoader';
 
 const MealCardImage = ({
   day,
@@ -57,21 +47,14 @@ const MealCardImage = ({
   );
 };
 
-const mealEmojis = {
-  breakfast: '🌅',
-  lunch: '☀️',
-  dinner: '🌙',
-  snacks: '🍎',
-};
-
 // ─── Duration Presets ───────────────────────────────────────────────────────
 const DURATION_PRESETS = [
-  { label: '1 Week', weeks: 1, days: 7, unit: 'weeks', icon: '⚡' },
-  { label: '2 Weeks', weeks: 2, days: 14, unit: 'weeks', icon: '🔥' },
-  { label: '4 Weeks', weeks: 4, days: 28, unit: 'weeks', icon: '💪' },
-  { label: '8 Weeks', weeks: 8, days: 56, unit: 'weeks', icon: '🏋️' },
-  { label: '12 Weeks', weeks: 12, days: 84, unit: 'weeks', icon: '👑' },
-  { label: '30 Days', weeks: 5, days: 30, unit: 'days', icon: '📅' },
+  { label: '1 Week', weeks: 1, days: 7, unit: 'weeks' },
+  { label: '2 Weeks', weeks: 2, days: 14, unit: 'weeks' },
+  { label: '4 Weeks', weeks: 4, days: 28, unit: 'weeks' },
+  { label: '8 Weeks', weeks: 8, days: 56, unit: 'weeks' },
+  { label: '12 Weeks', weeks: 12, days: 84, unit: 'weeks' },
+  { label: '30 Days', weeks: 5, days: 30, unit: 'days' },
 ];
 
 const DietPlan = () => {
@@ -96,6 +79,8 @@ const DietPlan = () => {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
   const [selectedWeek, setSelectedWeek] = useState(1);
+  const [weekDirection, setWeekDirection] = useState(0); // -1 or 1, the side the next week slides in from
+  const [celebration, setCelebration] = useState(null); // the day whose last meal was just marked as eaten
   const [showDurationPicker, setShowDurationPicker] = useState(false);
   const [customDaysInput, setCustomDaysInput] = useState('');
 
@@ -346,6 +331,36 @@ const DietPlan = () => {
     [getDayCalendarDate]
   );
 
+  // The plan's day number for today, or null before it starts and after it ends.
+  const todayNumber = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dayNumber = Math.round((today - getDayCalendarDate(1)) / 86400000) + 1;
+    return dayNumber >= 1 && dayNumber <= planDurationDays ? dayNumber : null;
+  }, [getDayCalendarDate, planDurationDays]);
+
+  const changeWeek = (week) => {
+    setWeekDirection(Math.sign(week - selectedWeek));
+    setSelectedWeek(week);
+  };
+
+  const scrollToToday = () => document.getElementById('today')?.scrollIntoView({ block: 'start' });
+
+  const goToToday = () => {
+    changeWeek(Math.ceil(todayNumber / 7));
+    // Wait for the week to be on the page.
+    requestAnimationFrame(() => requestAnimationFrame(scrollToToday));
+  };
+
+  // Open the plan on this week, and on today's meals when the link asks for them (/diet#today).
+  const hasPlan = Boolean(dietData);
+  useEffect(() => {
+    if (!hasPlan || !todayNumber) return;
+    setWeekDirection(0);
+    setSelectedWeek(Math.ceil(todayNumber / 7));
+    if (window.location.hash === '#today') requestAnimationFrame(() => requestAnimationFrame(scrollToToday));
+  }, [hasPlan, todayNumber, planDurationDays]);
+
   const isMealCompleted = (day, mealType) => {
     return completedMeals.has(`day${day}-${mealType}`);
   };
@@ -366,6 +381,9 @@ const DietPlan = () => {
 
     setTogglingMeals((prev) => new Set(prev).add(key));
     const wasCompleted = completedMeals.has(key);
+
+    const isLastMealOfDay = getMealTypesForDay(day).every((mt) => mt === mealType || isMealCompleted(day, mt));
+    if (!wasCompleted && isLastMealOfDay) setCelebration({ day, at: Date.now() });
 
     setCompletedMeals((prev) => {
       const s = new Set(prev);
@@ -478,26 +496,11 @@ const DietPlan = () => {
 
   if (loading || generating) {
     return (
-      <PageContainer className="py-16 text-center space-y-8">
-        <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-            className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-cyan-500 via-teal-400 to-indigo-600 p-[2px]"
-          >
-            <div className="w-full h-full bg-white dark:bg-[#090D16] rounded-3xl" />
-          </motion.div>
-          <Sparkles className="w-8 h-8 text-cyan-500 animate-pulse" />
-        </div>
-        <div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-            {generating ? 'Crafting Your Indian Meal Plan...' : 'Loading Your Diet Hub...'}
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-            Gemini AI is balancing macros and authentic recipes for your {planDurationWeeks}-week journey.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 pt-6">
+      <PageContainer className="py-8 lg:py-10">
+        <ThaliLoader title={generating ? 'Making your meal plan' : 'Loading your meal plan'} className="py-10">
+          {generating ? 'Choosing dishes and sizing them to your calories. This can take up to a minute.' : null}
+        </ThaliLoader>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-64" />
           ))}
@@ -534,236 +537,158 @@ const DietPlan = () => {
   }
 
   return (
-    <PageContainer className="py-10 sm:py-12 lg:py-16 space-y-10 sm:space-y-12">
-      {/* ─── HEADER ────────────────────────────────────────────────────── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="brand" size="sm">
-              AI Nutrition Engine
-            </Badge>
-            <Badge variant="accent" size="sm">
-              {user?.dietaryPreference?.replace('_', ' ') || 'Vegetarian'}
-            </Badge>
-            <span className="text-xs text-slate-400 hidden sm:inline">
-              • {dietData?.generationSource === 'fallback' ? 'Smart Database' : 'Gemini 1.5 Pro'}
-            </span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Your Indian Meal Plan 🍽️
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Nutritional breakdown customized to your taste, metabolic rate, and daily target.
-          </p>
-        </div>
+    <PageContainer className="py-8 lg:py-10 space-y-8">
+      <PageHeader
+        title="Your meal plan"
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowDurationPicker(!showDurationPicker)}
+              className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 border border-slate-200/80 dark:border-white/10 hover:border-cyan-500/40 transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <span className="text-xs text-ink-soft block">
+                  Duration
+                </span>
+                <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {durationUnit === 'days' && planDurationDays === 30
+                    ? '30 Days'
+                    : `${planDurationWeeks} Weeks`}
+                </span>
+              </div>
+              <Settings className="w-4 h-4 text-slate-400" />
+            </button>
 
-        {/* Duration Control & Customization */}
-        <div className="flex flex-wrap items-center gap-3 relative">
-          <button
-            type="button"
-            onClick={() => setShowDurationPicker(!showDurationPicker)}
-            className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 border border-slate-200/80 dark:border-white/10 hover:border-cyan-500/40 transition-colors cursor-pointer"
-          >
-            <div className="text-left">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Duration
-              </span>
-              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {durationUnit === 'days' && planDurationDays === 30
-                  ? '30 Days'
-                  : `${planDurationWeeks} Weeks`}
-              </span>
-            </div>
-            <Settings className="w-4 h-4 text-slate-400" />
-          </button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => fetchDietPlan(true)}
+              leftIcon={Sparkles}
+            >
+              Regenerate
+            </Button>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => fetchDietPlan(true)}
-            leftIcon={Sparkles}
-          >
-            Regenerate
-          </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleReset}
+              leftIcon={RotateCcw}
+              className="text-xs"
+            >
+              Reset
+            </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleReset}
-            leftIcon={RotateCcw}
-            className="text-xs"
-          >
-            Reset
-          </Button>
+            {/* Duration dropdown */}
+            <AnimatePresence>
+              {showDurationPicker && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-0 top-full mt-2 z-50 w-72 glass-panel dark:bg-slate-900/95 rounded-2xl p-4 shadow-2xl border border-slate-200 dark:border-white/10 space-y-2"
+                >
+                  <p className="text-sm font-bold text-ink mb-2">
+                    Plan length
+                  </p>
+                  {DURATION_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      onClick={() => changeDuration(p)}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                        planDurationWeeks === p.weeks && durationUnit === p.unit
+                          ? 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>
+                        {p.label}
+                      </span>
+                      <span className="text-[10px] text-slate-400">{p.days} days</span>
+                    </button>
+                  ))}
 
-          {/* Duration dropdown */}
-          <AnimatePresence>
-            {showDurationPicker && (
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                transition={{ duration: 0.15 }}
-                className="absolute right-0 top-full mt-2 z-50 w-72 glass-panel dark:bg-slate-900/95 rounded-2xl p-4 shadow-2xl border border-slate-200 dark:border-white/10 space-y-2"
-              >
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                  Select Duration Preset
-                </p>
-                {DURATION_PRESETS.map((p) => (
-                  <button
-                    key={p.label}
-                    onClick={() => changeDuration(p)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                      planDurationWeeks === p.weeks && durationUnit === p.unit
-                        ? 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
-                    }`}
-                  >
-                    <span>
-                      {p.icon} {p.label}
+                  <div className="pt-2 border-t border-slate-200 dark:border-white/10 mt-2">
+                    <span className="text-[11px] font-medium text-slate-500 block mb-1">
+                      Another length, 1 to 90 days
                     </span>
-                    <span className="text-[10px] text-slate-400">{p.days} days</span>
-                  </button>
-                ))}
-
-                <div className="pt-2 border-t border-slate-200 dark:border-white/10 mt-2">
-                  <span className="text-[11px] font-medium text-slate-500 block mb-1">
-                    Custom Days (1-90)
-                  </span>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min="1"
-                      max="90"
-                      placeholder="e.g. 45"
-                      value={customDaysInput}
-                      onChange={(e) => setCustomDaysInput(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
-                    />
-                    <Button size="sm" onClick={handleCustomDurationSubmit}>
-                      Set
-                    </Button>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        max="90"
+                        placeholder="e.g. 45"
+                        value={customDaysInput}
+                        onChange={(e) => setCustomDaysInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
+                      />
+                      <Button size="sm" onClick={handleCustomDurationSubmit}>
+                        Set
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        }
+      >
+        {planDurationDays} days of Indian meals, sized to{' '}
+        {(dietData?.metrics?.targetCalories || 1800).toLocaleString('en-IN')} kcal a day.{' '}
+        {dietData?.generationSource === 'gemini' ? 'Made with Gemini.' : 'Picked from our own list of dishes.'}
+      </PageHeader>
 
-      {/* ─── PROGRESS GAUGES ───────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-        <Card className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Plan Adherence
-            </span>
-            <Target className="w-4 h-4 text-cyan-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            <AnimatedCounter value={overallProgress} suffix="%" />
-          </div>
-          <div className="mt-2.5 w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-gradient-to-r from-cyan-500 to-indigo-600 h-full rounded-full transition-all duration-500"
-              style={{ width: `${overallProgress}%` }}
-            />
-          </div>
-        </Card>
-
-        <Card className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Days Completed
-            </span>
-            <Calendar className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            <AnimatedCounter value={daysCompleted} />
-            <span className="text-sm font-semibold text-slate-400"> / {planDurationDays}</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1 font-medium">100% meal mark-off</p>
-        </Card>
-
-        <Card className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Daily Target
-            </span>
-            <Flame className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            <AnimatedCounter value={dietData?.metrics?.targetCalories || 1800} suffix=" kcal" />
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1 font-medium">Calculated calorie budget</p>
-        </Card>
-
-        <Card className="p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Meals Logged
-            </span>
-            <Award className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            <AnimatedCounter value={completedMeals.size} />
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1 font-medium">Individual slot check-offs</p>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          {
+            label: 'Plan done',
+            value: <AnimatedCounter value={overallProgress} suffix="%" />,
+            note: <ProgressBar value={overallProgress} label="Plan done" />,
+          },
+          { label: 'Full days', value: <AnimatedCounter value={daysCompleted} />, note: `of ${planDurationDays} days` },
+          { label: 'Meals eaten', value: <AnimatedCounter value={completedMeals.size} />, note: `of ${planDurationDays * 4} meals` },
+          {
+            label: 'Daily target',
+            value: <AnimatedCounter value={dietData?.metrics?.targetCalories || 1800} />,
+            note: 'kcal a day',
+          },
+        ]}
+      />
 
       {/* ─── WEEK SELECTOR BAR ─────────────────────────────────────────── */}
-      <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedWeek(Math.max(1, selectedWeek - 1))}
-            disabled={selectedWeek === 1}
-            aria-label="Previous week"
-            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5 text-slate-700 dark:text-slate-300" />
-          </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Week {selectedWeek} of {totalWeeks}
-            </h2>
-            <p className="text-xs text-slate-400">
-              Days {(selectedWeek - 1) * 7 + 1} – {Math.min(selectedWeek * 7, planDurationDays)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSelectedWeek(Math.min(totalWeeks, selectedWeek + 1))}
-            disabled={selectedWeek >= totalWeeks}
-            aria-label="Next week"
-            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight className="w-5 h-5 text-slate-700 dark:text-slate-300" />
-          </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-ink">
+            Week {selectedWeek} of {totalWeeks}
+          </h2>
+          <p className="text-base text-ink-soft">
+            Days {(selectedWeek - 1) * 7 + 1} to {Math.min(selectedWeek * 7, planDurationDays)}
+          </p>
         </div>
-
-        {/* Week Pill Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => setSelectedWeek(w)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                w === selectedWeek
-                  ? 'bg-cyan-500 text-white shadow-sm shadow-cyan-500/30'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5'
-              }`}
-            >
-              W{w}
-            </button>
-          ))}
+        <div className="flex items-center gap-3 min-w-0">
+          {todayNumber && (
+            <Button variant="secondary" size="sm" onClick={goToToday} className="shrink-0">
+              Go to today
+            </Button>
+          )}
+          <PillTabs
+            label="Choose a week"
+            value={selectedWeek}
+            onChange={changeWeek}
+            options={Array.from({ length: totalWeeks }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }))}
+          />
         </div>
-      </Card>
+      </div>
 
       {/* ─── DAILY MEALS LIST ──────────────────────────────────────────── */}
-      <div className="space-y-8 sm:space-y-10">
+      <motion.div
+        key={selectedWeek}
+        initial={{ opacity: 0, x: weekDirection * 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: duration.base, ease: easeOut }}
+        className="space-y-6"
+      >
         {weekDays.map((day) => {
           const dayProgress = getDayProgress(day);
           const isFullyComplete = dayProgress === 100;
@@ -779,13 +704,8 @@ const DietPlan = () => {
           });
 
           return (
-            <motion.div
-              key={day}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-            >
-              <Card className="overflow-hidden">
+            <div key={day} id={isToday ? 'today' : undefined} className="scroll-mt-20 lg:scroll-mt-6">
+              <Card className={`overflow-hidden ${isToday ? 'ring-2 ring-accent' : ''}`}>
                 {/* Day Header Banner */}
                 <div
                   className={`p-5 sm:p-6 flex items-center justify-between ${
@@ -798,7 +718,7 @@ const DietPlan = () => {
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm ${
+                      className={`relative w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm transition-colors ${
                         isFullyComplete
                           ? 'bg-emerald-500 text-white'
                           : isFuture
@@ -806,44 +726,35 @@ const DietPlan = () => {
                           : 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400'
                       }`}
                     >
+                      <Sprinkle startedAt={celebration?.day === day && celebration.at} />
                       {isFullyComplete ? (
-                        <Check className="w-5 h-5" />
+                        <AnimatedCheck checked size={20} />
                       ) : isFuture ? (
                         <Lock className="w-4 h-4" />
                       ) : (
-                        `D${day}`
+                        day
                       )}
                     </div>
                     <div>
                       <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <span>Day {day}</span>
-                        <span className="text-xs font-medium text-slate-400">• {formattedDate}</span>
+                        <span className="text-sm font-medium text-ink-soft">{formattedDate}</span>
                         {isToday && (
                           <Badge variant="accent" size="sm">
                             Today
                           </Badge>
                         )}
-                        {isFuture && (
-                          <Badge variant="secondary" size="sm" className="opacity-75">
-                            Upcoming
-                          </Badge>
-                        )}
-                        {isPast && (
-                          <Badge variant="secondary" size="sm" className="opacity-60">
-                            Past
-                          </Badge>
-                        )}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-sm text-ink-soft">
                         {isToday
                           ? isFullyComplete
-                            ? '✨ All meal slots completed!'
-                            : 'Tap on meal cards below to log'
+                            ? 'All four meals eaten'
+                            : 'Tap a meal once you have eaten it'
                           : isFuture
-                          ? `🔒 Unlocks on ${formattedDate}`
+                          ? 'You can mark these meals on the day'
                           : isFullyComplete
-                          ? '✨ All meal slots completed'
-                          : 'Past day • Read-only'}
+                          ? 'All four meals eaten'
+                          : 'This day has passed'}
                       </p>
                     </div>
                   </div>
@@ -852,17 +763,14 @@ const DietPlan = () => {
                     <span className="text-sm font-extrabold text-slate-900 dark:text-white">
                       {Math.round(dayProgress)}%
                     </span>
-                    <div className="w-20 hidden sm:block bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-emerald-500 h-full rounded-full transition-all duration-300"
-                        style={{ width: `${dayProgress}%` }}
-                      />
+                    <div className="w-24 hidden sm:block">
+                      <ProgressBar value={dayProgress} label={`Day ${day}, meals eaten`} trackClassName="bg-line" />
                     </div>
                   </div>
                 </div>
 
                 {/* 4 Meal Slots Grid */}
-                <div className="p-6 sm:p-7 grid sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+                <div className="p-4 sm:p-6 grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   {getMealTypesForDay(day).map((mealType, slotIndex, slotList) => {
                     const meal = getMealForDay(day, mealType);
                     const isCompleted = isMealCompleted(day, mealType);
@@ -893,14 +801,25 @@ const DietPlan = () => {
                         : 'bg-white dark:bg-slate-900/80 border-slate-200/80 dark:border-white/10 hover:border-cyan-500/40 shadow-sm cursor-pointer';
                     }
 
-                    if (isToggling) cardClasses += ' opacity-60 cursor-wait';
+                    if (isToday) cardClasses += ' focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+                    if (isToggling) cardClasses += ' cursor-wait';
 
                     return (
                       <motion.div
                         key={mealType}
-                        whileHover={isToday ? { y: -3 } : undefined}
-                        whileTap={isToday ? { scale: 0.98 } : undefined}
+                        whileTap={isToday ? { scale: 0.97 } : undefined}
                         onClick={isToday ? () => toggleMealComplete(day, mealType) : undefined}
+                        {...(isToday && {
+                          role: 'button',
+                          tabIndex: 0,
+                          'aria-pressed': isCompleted,
+                          'aria-label': `${mealType}: ${meal?.name}`,
+                          onKeyDown: (e) => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return;
+                            e.preventDefault();
+                            toggleMealComplete(day, mealType);
+                          },
+                        })}
                         className={cardClasses}
                       >
                         {/* Food Image Container */}
@@ -918,28 +837,20 @@ const DietPlan = () => {
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
 
-                          {/* Future locked overlay */}
-                          {isFuture && (
-                            <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
-                              <span className="px-2.5 py-1 rounded-full bg-slate-900/80 text-white text-[11px] font-bold flex items-center gap-1.5 border border-white/10 shadow-lg">
-                                <Lock className="w-3 h-3 text-amber-400" />
-                                Locked
-                              </span>
-                            </div>
-                          )}
-
                           {/* Meal Type Pill */}
                           <div className="absolute top-2.5 left-2.5">
-                            <span className="px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-[11px] font-bold text-white flex items-center gap-1 border border-white/15">
-                              <span>{mealEmojis[mealType]}</span>
+                            <span className="px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-xs font-bold text-white flex items-center gap-1 border border-white/15">
                               <span className="capitalize">{mealType}</span>
                             </span>
                           </div>
 
                           {/* Completion Checkmark Badge */}
                           <div className="absolute top-2.5 right-2.5">
-                            <div
-                              className={`w-7 h-7 rounded-full flex items-center justify-center transition-all shadow-md ${
+                            <motion.div
+                              initial={false}
+                              animate={{ scale: isCompleted ? [1, 1.28, 1] : 1 }}
+                              transition={{ duration: 0.35, ease: easeOut }}
+                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                                 isCompleted
                                   ? 'bg-emerald-500 text-white'
                                   : isFuture
@@ -947,19 +858,19 @@ const DietPlan = () => {
                                   : 'bg-white/80 dark:bg-slate-900/80 backdrop-blur-md text-slate-400 group-hover:text-cyan-500 border border-slate-200 dark:border-white/20'
                               }`}
                             >
-                              <Check className="w-4 h-4" />
-                            </div>
+                              <AnimatedCheck checked={isCompleted} />
+                            </motion.div>
                           </div>
 
                           {/* Calorie & Protein Chips */}
-                          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center gap-1.5 text-[11px] font-bold text-white">
+                          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap">
                             <span className="px-2 py-0.5 rounded-md bg-slate-950/60 backdrop-blur-sm flex items-center gap-1">
                               <Flame className="w-3 h-3 text-amber-400" />
                               {meal?.calories || 400} kcal
                             </span>
                             <span className="px-2 py-0.5 rounded-md bg-slate-950/60 backdrop-blur-sm flex items-center gap-1">
                               <Zap className="w-3 h-3 text-cyan-400" />
-                              {meal?.protein || 20}g P
+                              {meal?.protein || 20} g protein
                             </span>
                           </div>
                         </div>
@@ -967,19 +878,17 @@ const DietPlan = () => {
                         {/* Meal Details */}
                         <div className="p-4 sm:p-5 space-y-2">
                           <h4
-                            className={`text-xs sm:text-sm font-bold leading-snug line-clamp-2 ${
-                              isCompleted
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : isToday
-                                ? 'text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400'
-                                : 'text-slate-700 dark:text-slate-300'
+                            className={`text-base font-bold leading-snug ${
+                              isCompleted ? 'text-ink-soft' : 'text-ink'
                             }`}
                           >
-                            {meal?.name}
+                            <span className="strike" data-done={isCompleted}>
+                              {meal?.name}
+                            </span>
                           </h4>
 
-                          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                            <span>Carbs: {meal?.carbs || 45}g</span>
+                          <div className="flex items-center justify-between text-sm text-ink-soft">
+                            <span>{meal?.carbs || 45} g carbs</span>
                             <span
                               className={`font-semibold ${
                                 isCompleted
@@ -991,13 +900,7 @@ const DietPlan = () => {
                                   : 'text-slate-400'
                               }`}
                             >
-                              {isCompleted
-                                ? '✓ Completed'
-                                : isFuture
-                                ? `Unlocks on ${dayCalendarDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}`
-                                : isToday
-                                ? 'Tap to log'
-                                : 'Not logged'}
+                              {isCompleted ? 'Eaten' : isToday ? 'Mark as eaten' : isPast ? 'Not marked' : ''}
                             </span>
                           </div>
                         </div>
@@ -1006,10 +909,10 @@ const DietPlan = () => {
                   })}
                 </div>
               </Card>
-            </motion.div>
+            </div>
           );
         })}
-      </div>
+      </motion.div>
 
       {/* Click-away overlay for duration popup */}
       {showDurationPicker && (

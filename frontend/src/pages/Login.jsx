@@ -3,8 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getApiErrorMessage } from '../api';
 import { motion } from 'framer-motion';
-import { Mail, Lock, AlertCircle, Sparkles, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { Button, Card } from '../components/ui';
+import { Mail, Lock, AlertCircle, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Button } from '../components/ui';
+import AuthLayout from '../components/AuthLayout';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -50,27 +51,11 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-12 relative">
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="max-w-md w-full"
-      >
-        <Card className="p-8 sm:p-10 shadow-2xl border-slate-200/80 dark:border-white/10">
-          {/* Logo & Header */}
-          <div className="text-center mb-8 space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/25 text-white mb-4">
-              <Sparkles className="w-7 h-7 animate-pulse" />
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              Welcome Back
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Sign in to continue your personalized health journey
-            </p>
-          </div>
-
+    <AuthLayout
+      title="Welcome back"
+      panelText="Your plate is waiting."
+      form={
+        <>
           {/* Success Banner from Reset Password */}
           {successMessage && !error && (
             <motion.div
@@ -103,12 +88,13 @@ const Login = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                Email Address
+              <label htmlFor="email" className="block text-sm font-semibold text-ink mb-2">
+                Email
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
+                  id="email"
                   type="email"
                   name="email"
                   value={formData.email}
@@ -122,19 +108,20 @@ const Login = () => {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <label htmlFor="password" className="block text-sm font-semibold text-ink">
                   Password
                 </label>
                 <Link
                   to="/forgot-password"
                   className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline"
                 >
-                  Forgot Password?
+                  Forgot password?
                 </Link>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   name="password"
                   value={formData.password}
@@ -161,9 +148,9 @@ const Login = () => {
               disabled={loading}
               isLoading={loading}
               rightIcon={ArrowRight}
-              className="w-full justify-center text-sm font-bold shadow-lg shadow-cyan-500/25 mt-2"
+              className="w-full justify-center text-sm font-bold mt-2"
             >
-              {loading ? 'Signing In...' : 'Sign In to Dashboard'}
+              {loading ? 'Logging in...' : 'Log in'}
             </Button>
             {loading && (
               <p className="text-xs text-center text-slate-500 dark:text-slate-400">
@@ -180,13 +167,15 @@ const Login = () => {
                 to="/register"
                 className="font-bold text-cyan-600 dark:text-cyan-400 hover:underline"
               >
-                Create one now →
+                Sign up
               </Link>
             </p>
           </div>
-        </Card>
-      </motion.div>
-    </div>
+        </>
+      }
+    >
+      Log in to see today's meals and workout.
+    </AuthLayout>
   );
 };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Pencil, SlidersHorizontal } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -12,7 +13,10 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useAuth } from '../context/AuthContext';
 import api from '../api';
 import { PageContainer } from '../components/PageContainer';
+import MacroBar from '../components/MacroBar';
 import Thali from '../components/Thali';
+import { ProgressBar, displayType, duration, easeOut } from '../components/motion';
+import { AnimatedCounter } from '../components/ui';
 import { slotLabels } from '../data/sampleDays';
 
 const goalOptions = [
@@ -51,8 +55,6 @@ const durationOptions = [
 const labelOf = (options, value, fallback) => options.find((o) => o.value === value)?.label || fallback;
 const number = (value) => Math.round(value || 0).toLocaleString('en-IN');
 
-const displayType = { fontStretch: '82%', letterSpacing: '-0.02em' };
-
 const SLOTS = ['breakfast', 'lunch', 'snacks', 'dinner'];
 
 // Finds today's meals in the saved plan. Returns null before the plan starts or after it ends.
@@ -79,6 +81,7 @@ const getToday = (diet, user) => {
 };
 
 const WeightLine = ({ points }) => {
+  const reduceMotion = useReducedMotion();
   const weights = points.map((p) => p.weight);
   const min = Math.min(...weights);
   const range = Math.max(...weights) - min || 1;
@@ -86,8 +89,26 @@ const WeightLine = ({ points }) => {
   const [lastX, lastY] = coords[coords.length - 1];
   return (
     <svg viewBox="0 0 300 66" className="w-full mt-4" role="img" aria-label={`Weight this week, from ${weights[0]} to ${weights[weights.length - 1]} kg`}>
-      <polyline points={coords.map((c) => c.join(',')).join(' ')} fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={lastX} cy={lastY} r="5" fill="var(--color-accent)" />
+      <motion.polyline
+        points={coords.map((c) => c.join(',')).join(' ')}
+        fill="none"
+        stroke="var(--color-accent)"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        initial={{ pathLength: reduceMotion ? 1 : 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 1.1, ease: easeOut, delay: 0.3 }}
+      />
+      <motion.circle
+        cx={lastX}
+        cy={lastY}
+        r="5"
+        fill="var(--color-accent)"
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ duration: 0.25, delay: 1.1 }}
+      />
     </svg>
   );
 };
@@ -343,12 +364,6 @@ const Dashboard = () => {
     .filter((meal) => today.eaten.has(meal.slot))
     .reduce((sum, meal) => sum + (meal.calories || 0), 0);
 
-  const macroParts = [
-    { key: 'protein', label: 'Protein', grams: macros?.protein || 0, kcal: (macros?.protein || 0) * 4, className: 'bg-beetroot-600 text-white' },
-    { key: 'carbs', label: 'Carbs', grams: macros?.carbs || 0, kcal: (macros?.carbs || 0) * 4, className: 'bg-turmeric text-[#10241B]' },
-    { key: 'fats', label: 'Fat', grams: macros?.fats || 0, kcal: (macros?.fats || 0) * 9, className: 'bg-leaf-600 text-white' },
-  ];
-
   const summary = stats?.progress?.summary;
   const weightPoints = (stats?.progress?.chartData || []).filter((point) => point.weight);
   const tips = stats?.diet?.tips || [];
@@ -387,7 +402,7 @@ const Dashboard = () => {
           {/* Today's plate */}
           <section className="rounded-2xl bg-[#14593B] text-white p-5 sm:p-8">
             {today && selectedMeal ? (
-              <div className="grid md:grid-cols-[minmax(0,20rem)_1fr] gap-8 items-center">
+              <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] 2xl:grid-cols-[minmax(0,20rem)_1fr] gap-8 items-center">
                 <Thali
                   meals={today.meals}
                   selected={selectedMeal.slot}
@@ -400,8 +415,15 @@ const Dashboard = () => {
                     Today's plate
                   </h2>
                   <p className="mt-2 text-lg text-white/85 tabular-nums">
-                    {number(eatenCalories)} of {number(target)} kcal eaten
+                    <AnimatedCounter value={eatenCalories} /> of {number(target)} kcal eaten
                   </p>
+                  <ProgressBar
+                    value={target ? (eatenCalories / target) * 100 : 0}
+                    label="Calories eaten today"
+                    className="mt-3 h-2"
+                    trackClassName="bg-white/20"
+                    barClassName="bg-turmeric"
+                  />
                   <ul className="mt-5 border-t border-white/25">
                     {today.meals.map((meal) => {
                       const isEaten = today.eaten.has(meal.slot);
@@ -421,21 +443,31 @@ const Dashboard = () => {
                               </span>
                               <span className="tabular-nums shrink-0">{number(meal.calories)} kcal</span>
                             </span>
-                            {isSelected && (
-                              <span className="block mt-0.5 text-white/85 leading-snug">
-                                {meal.name}. {number(meal.protein)} g protein.
-                              </span>
-                            )}
+                            <AnimatePresence initial={false}>
+                              {isSelected && (
+                                <motion.span
+                                  className="block overflow-hidden text-white/85 leading-snug"
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: 'auto', opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: duration.base, ease: easeOut }}
+                                >
+                                  <span className="block pt-0.5">
+                                    {meal.name}. {number(meal.protein)} g protein.
+                                  </span>
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                           </button>
                         </li>
                       );
                     })}
                   </ul>
                   <Link
-                    to="/diet"
-                    className="inline-block mt-5 px-4 py-2 rounded-[0.625rem] bg-turmeric text-[#1D1600] font-bold hover:bg-[#FFD05A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    to="/diet#today"
+                    className="inline-block mt-5 px-4 py-2 rounded-[0.625rem] bg-turmeric text-[#1D1600] font-bold transition-colors hover:bg-[#FFD05A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
-                    Mark meals as eaten
+                    {today.meals.every((meal) => today.eaten.has(meal.slot)) ? "See today's meals" : 'Mark meals as eaten'}
                   </Link>
                 </div>
               </div>
@@ -459,19 +491,10 @@ const Dashboard = () => {
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
               <h2 className="text-2xl font-bold">Your daily target</h2>
               <p className="text-3xl font-extrabold tabular-nums" style={displayType}>
-                {number(target)} kcal
+                <AnimatedCounter value={target} suffix=" kcal" />
               </p>
             </div>
-            {macros && (
-              <div className="mt-5 flex rounded-xl overflow-hidden">
-                {macroParts.map((part) => (
-                  <div key={part.key} className={`${part.className} px-3 sm:px-4 py-3 min-w-[5.5rem]`} style={{ flexGrow: part.kcal, flexBasis: 0 }}>
-                    <p className="text-base leading-tight">{part.label}</p>
-                    <p className="text-2xl font-extrabold leading-tight tabular-nums">{number(part.grams)} g</p>
-                  </div>
-                ))}
-              </div>
-            )}
+            {macros && <MacroBar protein={macros.protein} carbs={macros.carbs} fats={macros.fats} className="mt-5" />}
             <p className="mt-5 text-base text-ink-soft leading-snug max-w-[44rem]">
               Your body uses about {number(metrics?.bmr)} kcal a day at rest and {number(metrics?.tdee)} kcal with your
               activity. Your target is set from that for your goal: {labelOf(goalOptions, user?.goal, 'Stay healthy').toLowerCase()}.
@@ -499,7 +522,7 @@ const Dashboard = () => {
               <IconButton label="Update weight" tooltip="Update weight" variant="ghost" size="sm" icon={<Pencil size={16} />} onClick={handleStartEditWeight} />
             </div>
             <p className="text-5xl font-extrabold leading-none mt-1 tabular-nums" style={displayType}>
-              {user?.weight || 0} kg
+              <AnimatedCounter value={user?.weight || 0} decimals={Number.isInteger(user?.weight || 0) ? 0 : 1} suffix=" kg" />
             </p>
             <p className="mt-2 text-base text-ink-soft">{getWeightCaption()}</p>
             {weightPoints.length > 1 && <WeightLine points={weightPoints} />}
